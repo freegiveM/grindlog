@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 
+import { Markdown } from '../../components/Markdown';
 import { Segmented } from '../../components/Segmented';
 import type { Task, TaskEdit } from '../../repository';
 import { MODE_OPTIONS } from './labels';
@@ -15,6 +16,7 @@ interface Props {
 export function TaskEditor({ task, onSave, onCancel }: Props) {
   const [mode, setMode] = useState(task.mode);
   const [note, setNote] = useState(task.note);
+  const [preview, setPreview] = useState(false);
   const [duration, setDuration] = useState(task.durationMin?.toString() ?? '');
   const [independent, setIndependent] = useState<Independence>(
     task.independent == null ? '' : task.independent ? 'yes' : 'no',
@@ -42,14 +44,22 @@ export function TaskEditor({ task, onSave, onCancel }: Props) {
 
   return (
     <div className="editor" onKeyDown={onKeyDown}>
-      <textarea
-        className="field"
-        rows={3}
-        autoFocus
-        placeholder={task.kind === 'lc' ? '解题心得…' : '笔记…'}
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-      />
+      {preview ? (
+        <Markdown className="md-preview" source={note.trim() ? note : '*（还没有内容）*'} />
+      ) : (
+        <textarea
+          className="field"
+          rows={4}
+          autoFocus
+          placeholder={
+            task.kind === 'lc'
+              ? '解题心得，支持 Markdown，代码用 ```java 包起来…'
+              : '笔记，支持 Markdown…'
+          }
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      )}
       <div className="form-row">
         <Segmented label="学习方式" value={mode} options={MODE_OPTIONS} onChange={setMode} />
         <input
@@ -74,6 +84,15 @@ export function TaskEditor({ task, onSave, onCancel }: Props) {
           </select>
         )}
         <span className="spacer" />
+        <button
+          type="button"
+          className="btn"
+          aria-pressed={preview}
+          title="预览 Markdown"
+          onClick={() => setPreview((p) => !p)}
+        >
+          {preview ? '编辑' : '预览'}
+        </button>
         <button type="button" className="btn" onClick={onCancel}>
           取消
         </button>

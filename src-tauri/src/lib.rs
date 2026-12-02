@@ -6,6 +6,7 @@ mod error;
 mod services;
 
 use std::sync::Mutex;
+use std::sync::mpsc;
 
 use tauri::Manager;
 
@@ -41,10 +42,12 @@ pub fn run() {
             });
 
             desktop::setup_tray(app)?;
-            desktop::spawn_reminder(app.handle().clone());
             if let Err(e) = desktop::register_shortcut(app.handle()) {
                 eprintln!("grindlog: {e}");
             }
+            let (wake_tx, wake_rx) = mpsc::channel();
+            app.manage(desktop::ReminderWake(wake_tx));
+            desktop::spawn_reminder(app.handle().clone(), wake_rx);
             Ok(())
         })
         .on_window_event(desktop::on_window_event)

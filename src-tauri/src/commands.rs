@@ -211,13 +211,19 @@ pub fn get_settings(db: State<Db>) -> AppResult<Settings> {
 
 /// Saves settings; a shortcut that cannot be registered is rolled back.
 #[tauri::command]
-pub fn update_settings(app: AppHandle, db: State<Db>, patch: SettingsPatch) -> AppResult<Settings> {
+pub fn update_settings(
+    app: AppHandle,
+    db: State<Db>,
+    wake: State<desktop::ReminderWake>,
+    patch: SettingsPatch,
+) -> AppResult<Settings> {
     let before = db.with(|c| settings::get(c))?;
     let shortcut_changed = patch
         .quick_shortcut
         .as_deref()
         .is_some_and(|s| s.trim() != before.quick_shortcut);
     let after = db.with(|c| settings::update(c, patch))?;
+    wake.poke();
     if shortcut_changed && let Err(e) = desktop::register_shortcut(&app) {
         let restore = SettingsPatch {
             quick_shortcut: Some(before.quick_shortcut),
@@ -255,6 +261,7 @@ pub fn import_data(
     app: AppHandle,
     db: State<Db>,
     paths: State<AppPaths>,
+    wake: State<desktop::ReminderWake>,
     path: String,
 ) -> AppResult<ImportSummary> {
     let text = std::fs::read_to_string(path)?;
@@ -264,6 +271,7 @@ pub fn import_data(
         backup::snapshot(c, &paths.backup_dir, Some("pre-import"))?;
         transfer::import(c, &data)
     })?;
+    wake.poke();
     // Imported settings may carry another shortcut.
     if let Err(e) = desktop::register_shortcut(&app) {
         eprintln!("grindlog: {e}");

@@ -1,0 +1,162 @@
+/* Rendered Markdown notes and code highlighting (light and dark). */
+
+.md {
+  --code-bg: #f1eee7;
+  --code-text: #3a3833;
+  --hl-keyword: #8a4f9e;
+  --hl-string: #4f7a3a;
+  --hl-comment: #a09a8f;
+  --hl-number: #b3632f;
+  --hl-title: #2f6f8f;
+  --hl-type: #9a6a1f;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.theme-night .md {
+  --code-bg: #141720;
+  --code-text: #d9d5cb;
+  --hl-keyword: #c79be0;
+  --hl-string: #9ccc84;
+  --hl-comment: #6e6b64;
+  --hl-number: #e3a06b;
+  --hl-title: #7cb8d6;
+  --hl-type: #d9b56a;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md pre,
+.md table {
+  margin: 0 0 6px;
+}
+
+.md ul,
+.md ol {
+  padding-left: 20px;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  margin: 8px 0 4px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.md code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font: 12px/1.5 var(--font-mono);
+}
+
+.md pre {
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: var(--radius-s);
+  background: var(--code-bg);
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+  color: var(--code-text);
+  white-space: pre;
+}
+
+.md a {
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.md blockquote {
+  padding-left: 10px;
+  border-left: 3px solid var(--border);
+  color: var(--text-3);
+}
+
+.md table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.md th,
+.md td {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+}
+
+.md img {
+  max-width: 100%;
+}
+
+.md-plain {
+  white-space: pre-wrap;
+}
+
+.md-preview {
+  min-height: 86px;
+  padding: var(--space-2);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text-2);
+  font-size: 13px;
+  user-select: text;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-meta .hljs-keyword {
+  color: var(--hl-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-template-string {
+  color: var(--hl-string);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-variable.language_ {
+  color: var(--hl-number);
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: var(--hl-title);
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-title.class_,
+.hljs-attr,
+.hljs-meta {
+  color: var(--hl-type);
+}

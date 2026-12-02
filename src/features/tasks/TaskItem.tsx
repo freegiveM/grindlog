@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Icon } from '../../components/Icon';
+import { Markdown } from '../../components/Markdown';
 import type { Task, TaskEdit } from '../../repository';
 import { INTERVALS } from '../reviews/schedule';
 import { taskChips } from './labels';
@@ -65,7 +66,7 @@ export function TaskItem({ task, onToggle, onUpdate, onRemove, onSchedule }: Pro
             }}
           />
         ) : (
-          task.note && <p className="task-note">{task.note}</p>
+          task.note && <Markdown className="task-note" source={task.note} />
         )}
       </div>
 
