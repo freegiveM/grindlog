@@ -641,6 +641,12 @@ export function createMockRepository(
       async exportTo() {
         throw new Error(DESKTOP_ONLY);
       },
+      async exportCsv() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async exportMarkdown() {
+        throw new Error(DESKTOP_ONLY);
+      },
       async importFrom() {
         throw new Error(DESKTOP_ONLY);
       },

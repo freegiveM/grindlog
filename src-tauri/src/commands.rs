@@ -14,6 +14,7 @@ use crate::services::{
     self,
     backup::{self, BackupInfo},
     catalog::{self, CatalogProblem},
+    export,
     history::{self, DaySummary},
     lists::{self, ListItem, ListSummary, NewList},
     reviews::{self, ReviewView},
@@ -245,6 +246,27 @@ pub fn list_backups(paths: State<AppPaths>) -> AppResult<Vec<BackupInfo>> {
 pub fn backup_now(db: State<Db>, paths: State<AppPaths>) -> AppResult<Vec<BackupInfo>> {
     db.with(|c| backup::snapshot(c, &paths.backup_dir, Some("manual")))?;
     backup::list(&paths.backup_dir)
+}
+
+/// Every record as CSV (UTF-8 with BOM, opens directly in Excel).
+#[tauri::command]
+pub fn export_csv(db: State<Db>, path: String) -> AppResult<()> {
+    let text = db.with(|c| export::csv(c))?;
+    std::fs::write(path, text)?;
+    Ok(())
+}
+
+/// Records of a date range (or everything) as Markdown.
+#[tauri::command]
+pub fn export_markdown(
+    db: State<Db>,
+    path: String,
+    from: Option<String>,
+    to: Option<String>,
+) -> AppResult<()> {
+    let text = db.with(|c| export::markdown(c, from.as_deref(), to.as_deref()))?;
+    std::fs::write(path, text)?;
+    Ok(())
 }
 
 #[tauri::command]

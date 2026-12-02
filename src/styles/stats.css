@@ -267,6 +267,12 @@ button.cell:hover {
   background: var(--text-3);
 }
 
+/* Same as other pages: success toast. */
+.toast.notice {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
 .bar-count {
   color: var(--text-3);
   font-size: 12px;

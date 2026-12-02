@@ -44,6 +44,8 @@ export function createTauriRepository(): Repository {
       backups: () => invoke('list_backups'),
       backupNow: () => invoke('backup_now'),
       exportTo: (path) => invoke('export_data', { path }),
+      exportCsv: (path) => invoke('export_csv', { path }),
+      exportMarkdown: (path, from, to) => invoke('export_markdown', { path, from, to }),
       importFrom: (path) => invoke('import_data', { path }),
     },
     reviews: {

@@ -80,6 +80,8 @@ pub fn run() {
             commands::list_backups,
             commands::backup_now,
             commands::export_data,
+            commands::export_csv,
+            commands::export_markdown,
             commands::import_data,
             commands::stats_overview,
             commands::stats_year,

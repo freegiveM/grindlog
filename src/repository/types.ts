@@ -254,6 +254,9 @@ export interface DataRepository {
   backups(): Promise<BackupInfo[]>;
   backupNow(): Promise<BackupInfo[]>;
   exportTo(path: string): Promise<void>;
+  exportCsv(path: string): Promise<void>;
+  /** Records between `from` and `to` (inclusive); `null` means unbounded. */
+  exportMarkdown(path: string, from: string | null, to: string | null): Promise<void>;
   /** Replaces all data with the file's, after an automatic backup. */
   importFrom(path: string): Promise<ImportSummary>;
 }

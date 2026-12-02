@@ -161,6 +161,18 @@ export function SettingsPage() {
       setNotice(`已导入 ${s.tasks} 条记录、${s.lists} 个题单、${s.reviews} 条待复习`);
     });
 
+  const exportAs = (format: 'csv' | 'md') =>
+    run(async () => {
+      const path = await save({
+        defaultPath: `grindlog-${formatDay(new Date())}.${format}`,
+        filters: [{ name: format === 'csv' ? 'CSV' : 'Markdown', extensions: [format] }],
+      });
+      if (!path) return;
+      if (format === 'csv') await repo.data.exportCsv(path);
+      else await repo.data.exportMarkdown(path, null, null);
+      setNotice(format === 'csv' ? '已导出 CSV' : '已导出 Markdown');
+    });
+
   return (
     <div className="page settings">
       <header className="day-header">
@@ -338,6 +350,24 @@ export function SettingsPage() {
             onClick={() => void importData()}
           >
             导入 JSON
+          </button>
+        </Row>
+        <Row label="导出阅读版" hint="CSV 可用 Excel 打开分析；Markdown 按日期整理全部记录与心得">
+          <button
+            className="btn"
+            disabled={!inTauri || busy}
+            title={inTauri ? undefined : DESKTOP_ONLY}
+            onClick={() => void exportAs('csv')}
+          >
+            导出 CSV
+          </button>
+          <button
+            className="btn"
+            disabled={!inTauri || busy}
+            title={inTauri ? undefined : DESKTOP_ONLY}
+            onClick={() => void exportAs('md')}
+          >
+            导出 Markdown
           </button>
         </Row>
       </section>

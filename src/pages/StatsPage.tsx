@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 
+import { save } from '@tauri-apps/plugin-dialog';
+
 import { useNavigate } from '../app/nav';
 import { Icon } from '../components/Icon';
 import { BarList } from '../features/stats/BarList';
+import { weekOf } from '../features/stats/week';
 import { YearHeatmap } from '../features/stats/YearHeatmap';
+import { inTauri } from '../lib/desktop';
 import { errorMessage, useToday } from '../features/tasks/useTasks';
 import { repo, type Count, type DaySummary, type StatsOverview } from '../repository';
 import '../styles/stats.css';
@@ -77,6 +81,22 @@ function Stats({ today }: { today: string }) {
   const [overview, setOverview] = useState<StatsOverview | null>(null);
   const [days, setDays] = useState<DaySummary[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function exportWeek() {
+    const { start, end } = weekOf(today);
+    try {
+      const path = await save({
+        defaultPath: `grindlog-week-${start}.md`,
+        filters: [{ name: 'Markdown', extensions: ['md'] }],
+      });
+      if (!path) return;
+      await repo.data.exportMarkdown(path, start, end);
+      setNotice(`已导出 ${start} ~ ${end} 的周回顾`);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
 
   useEffect(() => {
     let alive = true;
@@ -117,6 +137,14 @@ function Stats({ today }: { today: string }) {
               : '今天开始新的连续打卡'}
           </h1>
         </div>
+        <button
+          className="btn"
+          disabled={!inTauri}
+          title={inTauri ? '把本周记录与心得导出为 Markdown' : '仅桌面端可用'}
+          onClick={() => void exportWeek()}
+        >
+          导出本周回顾
+        </button>
       </header>
 
       <div className="metrics">
@@ -222,6 +250,11 @@ function Stats({ today }: { today: string }) {
         </section>
       </div>
 
+      {notice && (
+        <button className="toast notice" role="status" onClick={() => setNotice(null)}>
+          {notice}
+        </button>
+      )}
       {error && (
         <button className="toast" role="alert" title="点击关闭" onClick={() => setError(null)}>
           {error}
