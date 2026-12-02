@@ -15,3 +15,7 @@
 - 洞察设计文档：星图页、后台异步整理、八股主题规范化、力扣解法分类
 - LLM 提示词模板：`bagu-normalize` v1、`lc-classify` v1
 - `.env.example`：LLM 服务配置示例（默认 DeepSeek）
+
+### Changed
+
+- 产品规格、架构、数据模型、路线图补充星图与后台整理设计（新增 M5 里程碑）
