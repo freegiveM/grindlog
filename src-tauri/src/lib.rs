@@ -23,6 +23,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -40,6 +41,7 @@ pub fn run() {
             });
 
             desktop::setup_tray(app)?;
+            desktop::spawn_reminder(app.handle().clone());
             if let Err(e) = desktop::register_shortcut(app.handle()) {
                 eprintln!("grindlog: {e}");
             }
@@ -78,6 +80,7 @@ pub fn run() {
             commands::import_data,
             commands::stats_overview,
             commands::stats_year,
+            commands::test_reminder,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -23,6 +23,8 @@ const DEFAULT_SETTINGS: Settings = {
   backupKeep: 7,
   lastBackupAt: null,
   theme: 'system',
+  reminderEnabled: false,
+  reminderTime: '21:30',
 };
 const THEMES = ['system', 'light', 'dark'] as const;
 const STAT_WEEKS = 12;
@@ -609,6 +611,12 @@ export function createMockRepository(
           }
           next.theme = patch.theme;
         }
+        if (patch.reminderEnabled != null) next.reminderEnabled = patch.reminderEnabled;
+        if (patch.reminderTime != null) {
+          const m = CUTOFF.exec(patch.reminderTime.trim());
+          if (!m) throw new Error(`invalid input: reminder time must be HH:MM`);
+          next.reminderTime = `${m[1].padStart(2, '0')}:${m[2]}`;
+        }
         state.settings = next;
         save();
         return { ...next };
@@ -616,6 +624,10 @@ export function createMockRepository(
 
       async info() {
         return null;
+      },
+
+      async testReminder() {
+        throw new Error(DESKTOP_ONLY);
       },
     },
 

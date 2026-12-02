@@ -160,6 +160,9 @@ export interface Settings {
   backupKeep: number;
   lastBackupAt: string | null;
   theme: Theme;
+  reminderEnabled: boolean;
+  /** `HH:MM`, local time. */
+  reminderTime: string;
 }
 
 export type SettingsPatch = Partial<Omit<Settings, 'lastBackupAt'>>;
@@ -241,6 +244,8 @@ export interface SettingsRepository {
   update(patch: SettingsPatch): Promise<Settings>;
   /** `null` in the browser preview. */
   info(): Promise<AppInfo | null>;
+  /** Sends a sample notification; desktop only. */
+  testReminder(): Promise<void>;
 }
 
 /** Backups and file transfer; desktop only except `backups`. */

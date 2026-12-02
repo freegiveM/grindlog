@@ -21,7 +21,15 @@ const NOTICE_MS = 2500;
 const SHOWN_BACKUPS = 5;
 const DESKTOP_ONLY = '仅桌面端可用';
 const JSON_FILTER = [{ name: 'JSON', extensions: ['json'] }];
-const EDITABLE = ['dayCutoff', 'closeToTray', 'quickShortcut', 'backupKeep', 'theme'] as const;
+const EDITABLE = [
+  'dayCutoff',
+  'closeToTray',
+  'quickShortcut',
+  'backupKeep',
+  'theme',
+  'reminderEnabled',
+  'reminderTime',
+] as const;
 const THEME_OPTIONS: readonly Option<Theme>[] = [
   { value: 'system', label: '跟随系统' },
   { value: 'light', label: '浅色' },
@@ -219,6 +227,41 @@ export function SettingsPage() {
             value={draft.quickShortcut}
             onChange={(e) => set('quickShortcut', e.target.value)}
           />
+        </Row>
+      </section>
+
+      <section className="section setting-group" aria-label="提醒">
+        <h2>提醒</h2>
+        <Row label="每日提醒" hint="到点时如果今天还没有完成任何一项，弹出系统通知；每天最多一次">
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={draft.reminderEnabled}
+              onChange={(e) => set('reminderEnabled', e.target.checked)}
+            />
+            开启
+          </label>
+          <input
+            type="time"
+            className="field"
+            aria-label="提醒时间"
+            disabled={!draft.reminderEnabled}
+            value={draft.reminderTime}
+            onChange={(e) => set('reminderTime', e.target.value)}
+          />
+          <button
+            className="btn"
+            disabled={!inTauri || busy}
+            title={inTauri ? '立即发送一条测试通知' : DESKTOP_ONLY}
+            onClick={() =>
+              void run(async () => {
+                await repo.settings.testReminder();
+                setNotice('已发送测试通知');
+              })
+            }
+          >
+            测试
+          </button>
         </Row>
       </section>
 

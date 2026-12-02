@@ -14,6 +14,38 @@ pub const MAIN_WINDOW: &str = "main";
 /// Frontend event: open Today and focus the quick-entry bar.
 pub const QUICK_ENTRY_EVENT: &str = "grindlog://quick-entry";
 
+/// How often the reminder thread checks the clock.
+const REMINDER_POLL: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Shows a system notification; failures are logged, not fatal.
+pub fn notify(app: &AppHandle, title: &str, body: &str) {
+    use tauri_plugin_notification::NotificationExt;
+    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+        eprintln!("grindlog: notification failed: {e}");
+    }
+}
+
+/// Background thread that sends the daily reminder when it is due.
+pub fn spawn_reminder(app: AppHandle) {
+    std::thread::spawn(move || {
+        loop {
+            let due = match app.try_state::<Db>() {
+                Some(state) => {
+                    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+                    crate::services::reminder::due(&conn, chrono::Local::now().time())
+                }
+                None => Ok(None),
+            };
+            match due {
+                Ok(Some(r)) => notify(&app, &r.title, &r.body),
+                Ok(None) => {}
+                Err(e) => eprintln!("grindlog: reminder check failed: {e}"),
+            }
+            std::thread::sleep(REMINDER_POLL);
+        }
+    });
+}
+
 /// Brings the main window to the front, restoring it from the tray if hidden.
 pub fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MAIN_WINDOW) {

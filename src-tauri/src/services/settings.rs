@@ -13,11 +13,14 @@ pub const CLOSE_TO_TRAY_KEY: &str = "close_to_tray";
 pub const SHORTCUT_KEY: &str = "quick_shortcut";
 pub const BACKUP_KEEP_KEY: &str = "backup_keep";
 pub const THEME_KEY: &str = "theme";
-const THEMES: &[&str] = &["system", "light", "dark"];
+pub const REMINDER_ENABLED_KEY: &str = "reminder_enabled";
+pub const REMINDER_TIME_KEY: &str = "reminder_time";
 pub const DEFAULT_SHORTCUT: &str = "Alt+Shift+G";
 pub const DEFAULT_CUTOFF: &str = "04:00";
+const DEFAULT_REMINDER_TIME: &str = "21:30";
 const DEFAULT_BACKUP_KEEP: usize = 7;
 const MAX_BACKUP_KEEP: i64 = 100;
+const THEMES: &[&str] = &["system", "light", "dark"];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +32,9 @@ pub struct Settings {
     pub last_backup_at: Option<String>,
     /// `system`, `light` or `dark`.
     pub theme: String,
+    pub reminder_enabled: bool,
+    /// `HH:MM`, local time.
+    pub reminder_time: String,
 }
 
 /// Fields left out are kept as they are.
@@ -45,6 +51,10 @@ pub struct SettingsPatch {
     pub backup_keep: Option<i64>,
     #[serde(default)]
     pub theme: Option<String>,
+    #[serde(default)]
+    pub reminder_enabled: Option<bool>,
+    #[serde(default)]
+    pub reminder_time: Option<String>,
 }
 
 /// How many backup files to keep.
@@ -53,6 +63,10 @@ pub fn backup_keep(conn: &Connection) -> AppResult<usize> {
         .and_then(|v| v.parse::<usize>().ok())
         .filter(|n| *n > 0)
         .unwrap_or(DEFAULT_BACKUP_KEEP))
+}
+
+const fn flag(on: bool) -> &'static str {
+    if on { "1" } else { "0" }
 }
 
 pub fn get(conn: &Connection) -> AppResult<Settings> {
@@ -65,18 +79,24 @@ pub fn get(conn: &Connection) -> AppResult<Settings> {
         theme: get_meta(conn, THEME_KEY)?
             .filter(|t| THEMES.contains(&t.as_str()))
             .unwrap_or_else(|| THEMES[0].into()),
+        reminder_enabled: get_meta(conn, REMINDER_ENABLED_KEY)?.is_some_and(|v| v == "1"),
+        reminder_time: get_meta(conn, REMINDER_TIME_KEY)?
+            .unwrap_or_else(|| DEFAULT_REMINDER_TIME.into()),
     })
+}
+
+fn hhmm(value: &str) -> AppResult<String> {
+    Ok(parse_cutoff(value.trim())?.format("%H:%M").to_string())
 }
 
 /// Validates the whole patch first, so an invalid field writes nothing.
 pub fn update(conn: &mut Connection, patch: SettingsPatch) -> AppResult<Settings> {
     let mut writes: Vec<(&str, String)> = Vec::new();
     if let Some(cutoff) = patch.day_cutoff {
-        let time = parse_cutoff(cutoff.trim())?;
-        writes.push((DAY_CUTOFF_KEY, time.format("%H:%M").to_string()));
+        writes.push((DAY_CUTOFF_KEY, hhmm(&cutoff)?));
     }
     if let Some(to_tray) = patch.close_to_tray {
-        writes.push((CLOSE_TO_TRAY_KEY, if to_tray { "1" } else { "0" }.into()));
+        writes.push((CLOSE_TO_TRAY_KEY, flag(to_tray).into()));
     }
     if let Some(shortcut) = patch.quick_shortcut {
         let shortcut = shortcut.trim();
@@ -100,6 +120,12 @@ pub fn update(conn: &mut Connection, patch: SettingsPatch) -> AppResult<Settings
         }
         writes.push((THEME_KEY, theme.into()));
     }
+    if let Some(enabled) = patch.reminder_enabled {
+        writes.push((REMINDER_ENABLED_KEY, flag(enabled).into()));
+    }
+    if let Some(time) = patch.reminder_time {
+        writes.push((REMINDER_TIME_KEY, hhmm(&time)?));
+    }
     let tx = conn.transaction()?;
     for (key, value) in &writes {
         set_meta(&tx, key, value)?;
@@ -122,9 +148,14 @@ mod tests {
                 s.day_cutoff.as_str(),
                 s.close_to_tray,
                 s.quick_shortcut.as_str(),
-                s.backup_keep
+                s.backup_keep,
+                s.theme.as_str(),
             ),
-            ("04:00", true, DEFAULT_SHORTCUT, 7)
+            ("04:00", true, DEFAULT_SHORTCUT, 7, "system")
+        );
+        assert_eq!(
+            (s.reminder_enabled, s.reminder_time.as_str()),
+            (false, "21:30")
         );
 
         let bad = SettingsPatch {
@@ -137,11 +168,22 @@ mod tests {
             get(&conn).unwrap().close_to_tray,
             "invalid patch writes nothing"
         );
-        let zero = SettingsPatch {
-            backup_keep: Some(0),
-            ..Default::default()
-        };
-        assert!(update(&mut conn, zero).is_err());
+        for bad in [
+            SettingsPatch {
+                backup_keep: Some(0),
+                ..Default::default()
+            },
+            SettingsPatch {
+                theme: Some("neon".into()),
+                ..Default::default()
+            },
+            SettingsPatch {
+                reminder_time: Some("9pm".into()),
+                ..Default::default()
+            },
+        ] {
+            assert!(update(&mut conn, bad).is_err());
+        }
 
         let s = update(
             &mut conn,
@@ -151,6 +193,8 @@ mod tests {
                 quick_shortcut: Some(" Ctrl+Alt+K ".into()),
                 backup_keep: Some(3),
                 theme: Some("dark".into()),
+                reminder_enabled: Some(true),
+                reminder_time: Some("9:05".into()),
             },
         )
         .unwrap();
@@ -159,16 +203,15 @@ mod tests {
                 s.day_cutoff.as_str(),
                 s.close_to_tray,
                 s.quick_shortcut.as_str(),
-                s.backup_keep
+                s.backup_keep,
+                s.theme.as_str(),
             ),
-            ("05:30", false, "Ctrl+Alt+K", 3)
+            ("05:30", false, "Ctrl+Alt+K", 3, "dark")
+        );
+        assert_eq!(
+            (s.reminder_enabled, s.reminder_time.as_str()),
+            (true, "09:05")
         );
         assert_eq!(backup_keep(&conn).unwrap(), 3);
-        assert_eq!(s.theme, "dark");
-        let bad_theme = SettingsPatch {
-            theme: Some("neon".into()),
-            ..Default::default()
-        };
-        assert!(update(&mut conn, bad_theme).is_err());
     }
 }

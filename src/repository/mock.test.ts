@@ -118,6 +118,18 @@ describe('MockRepository', () => {
     await expect(repo.settings.update({ theme: 'neon' as never })).rejects.toThrow();
   });
 
+  it('stores reminder settings', async () => {
+    const repo = createMockRepository(null);
+    expect(await repo.settings.get()).toMatchObject({
+      reminderEnabled: false,
+      reminderTime: '21:30',
+    });
+    await expect(repo.settings.update({ reminderTime: '9pm' })).rejects.toThrow();
+    const s = await repo.settings.update({ reminderEnabled: true, reminderTime: '9:05' });
+    expect(s).toMatchObject({ reminderEnabled: true, reminderTime: '09:05' });
+    await expect(repo.settings.testReminder()).rejects.toThrow();
+  });
+
   it('queues the next review round', async () => {
     const repo = createMockRepository(null, () => new Date(2026, 10, 1, 12));
     const t = await repo.tasks.add({ ...lc, day: '2026-11-01' });

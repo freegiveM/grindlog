@@ -115,6 +115,12 @@ pub fn history_related(db: State<Db>, task_id: i64) -> AppResult<Vec<TaskView>> 
     db.with(|c| history::related(c, task_id))
 }
 
+/// Sends a sample reminder so the user can check notifications work.
+#[tauri::command]
+pub fn test_reminder(app: AppHandle) {
+    desktop::notify(&app, "Grindlog 提醒测试", "每日提醒会以这样的通知出现");
+}
+
 // ---- stats ----
 
 #[tauri::command]
