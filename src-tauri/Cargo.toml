@@ -1,0 +1,32 @@
+[package]
+name = "grindlog"
+version = "0.1.0"
+description = "A lightweight offline desktop tracker for daily LeetCode and interview-prep study"
+authors = ["FreeGiveMob <zrvvv666@outlook.com>"]
+license = "MIT"
+edition = "2024"
+
+[lib]
+# The `_lib` suffix avoids a lib/bin name clash on Windows (cargo#8519).
+name = "grindlog_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+thiserror = "2.0.21"
+
+# See https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

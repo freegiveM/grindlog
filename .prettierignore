@@ -1,0 +1,6 @@
+dist
+src-tauri
+local
+docs
+*.md
+pnpm-lock.yaml

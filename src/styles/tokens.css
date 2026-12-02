@@ -1,0 +1,54 @@
+/* Design tokens. Every color, radius and spacing used by components lives here,
+   so a theme (e.g. `.theme-night` for the galaxy page / dark mode) only overrides variables. */
+
+:root {
+  --bg: #f6f4ef;
+  --surface: #fffdf9;
+  --surface-2: #eeebe4;
+  --border: #e3dfd6;
+  --text: #2a2926;
+  --text-2: #6b6760;
+  --text-3: #a09a8f;
+
+  --accent: #4f7a6a;
+  --accent-soft: #e2ebe6;
+  --accent-text: #ffffff;
+  --danger: #b0574b;
+
+  --easy: #4f8a5b;
+  --medium: #b3832f;
+  --hard: #b0574b;
+
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 14px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --font-sans:
+    'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+
+  --shadow-1: 0 1px 2px rgb(42 41 38 / 0.05), 0 1px 1px rgb(42 41 38 / 0.03);
+  --shadow-2: 0 8px 24px rgb(42 41 38 / 0.14);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.theme-night {
+  --bg: #12141a;
+  --surface: #1a1d25;
+  --surface-2: #232733;
+  --border: #2d3240;
+  --text: #e7e4dc;
+  --text-2: #a7a397;
+  --text-3: #6e6b64;
+  --accent: #7fb09c;
+  --accent-soft: #24332e;
+  --accent-text: #10130f;
+}

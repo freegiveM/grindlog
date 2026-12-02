@@ -4,12 +4,12 @@
 
 ## M1 骨架 — v0.1.0-alpha.1
 
-- ⬜ 初始化 Tauri 2 + React + TS + Vite 工程（pnpm）
-- ⬜ ESLint / Prettier / rustfmt / clippy 配置
-- ⬜ Repository 接口与 Tauri / Mock 两种实现
-- ⬜ SQLite 连接、WAL、迁移框架、schema v1
-- ⬜ 设计令牌与基础布局（侧边导航 + 主区域）
-- ⬜ 今日页：任务增删改、完成
+- ✅ 初始化 Tauri 2 + React + TS + Vite 工程（pnpm）
+- ✅ ESLint / Prettier / rustfmt / clippy 配置
+- ✅ Repository 接口与 Tauri / Mock 两种实现
+- ✅ SQLite 连接、WAL、迁移框架、schema v1
+- ✅ 设计令牌与基础布局（侧边导航 + 主区域）
+- ✅ 今日页：任务增删改、完成
 
 ## M2 可日用 — v0.1.0-alpha.2
 
