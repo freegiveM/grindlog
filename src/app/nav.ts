@@ -4,6 +4,8 @@ import { createContext, useContext } from 'react';
 export interface PageProps {
   /** Day to open on (e.g. jumping from History to Today). */
   initialDay?: string;
+  /** Focus the quick-entry bar on mount (tray menu / global shortcut). */
+  focusQuick?: boolean;
 }
 
 export type Navigate = (route: string, day?: string) => void;

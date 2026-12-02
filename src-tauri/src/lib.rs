@@ -1,6 +1,7 @@
 mod commands;
 mod day;
 mod db;
+mod desktop;
 mod error;
 mod services;
 
@@ -11,14 +12,30 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must come first: a second launch focuses the running window instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            desktop::show_main(app);
+        }))
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(desktop::on_shortcut)
+                .build(),
+        )
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let path = app.path().app_data_dir()?.join("data.db");
             let mut conn = db::open(&path)?;
             services::lists::ensure_builtin(&mut conn)?;
             app.manage(commands::Db(Mutex::new(conn)));
+
+            desktop::setup_tray(app)?;
+            if let Err(e) = desktop::register_shortcut(app.handle()) {
+                eprintln!("grindlog: {e}");
+            }
             Ok(())
         })
+        .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::today,
             commands::list_tasks,

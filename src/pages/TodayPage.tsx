@@ -15,7 +15,7 @@ function eyebrow(offset: number): string {
   return offset < 0 ? `补记 · ${-offset} 天前` : `计划 · ${offset} 天后`;
 }
 
-export function TodayPage({ initialDay }: PageProps) {
+export function TodayPage({ initialDay, focusQuick }: PageProps) {
   const today = useToday();
   const [picked, setPicked] = useState<string | null>(initialDay ?? null);
   const day = picked ?? today;
@@ -96,7 +96,7 @@ export function TodayPage({ initialDay }: PageProps) {
 
       {offset === 0 && <CarryOverBanner day={day} onMoved={reload} onError={fail} />}
 
-      <QuickEntry day={day} onAdd={actions.add} inputRef={quickInput} />
+      <QuickEntry day={day} onAdd={actions.add} inputRef={quickInput} autoFocus={focusQuick} />
 
       <div className="sections">
         <TaskSection

@@ -7,6 +7,7 @@ interface Props {
   day: string;
   onAdd: (input: NewTask) => Promise<boolean>;
   inputRef?: RefObject<HTMLInputElement | null>;
+  autoFocus?: boolean;
 }
 
 const PLACEHOLDER =
@@ -28,7 +29,7 @@ function describe(e: Entry): string {
 }
 
 /** One-line check-in: type, press Enter, done. */
-export function QuickEntry({ day, onAdd, inputRef }: Props) {
+export function QuickEntry({ day, onAdd, inputRef, autoFocus }: Props) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,6 +63,7 @@ export function QuickEntry({ day, onAdd, inputRef }: Props) {
       </span>
       <input
         ref={inputRef}
+        autoFocus={autoFocus}
         className="quick-input"
         value={text}
         disabled={busy}

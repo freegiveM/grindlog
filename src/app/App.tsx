@@ -1,18 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Icon } from '../components/Icon';
+import { onQuickEntry } from '../lib/desktop';
 import { NavContext, type Navigate } from './nav';
 import { ROUTES } from './routes';
 
 interface Location {
   id: string;
   day?: string;
+  /** Bumped by each quick-entry request so Today remounts focused. */
+  quick?: number;
 }
 
 export function App() {
   const [loc, setLoc] = useState<Location>({ id: ROUTES[0].id });
   const Page = (ROUTES.find((r) => r.id === loc.id) ?? ROUTES[0]).page;
   const navigate: Navigate = (id, day) => setLoc({ id, day });
+
+  useEffect(
+    () => onQuickEntry(() => setLoc((l) => ({ id: 'today', quick: (l.quick ?? 0) + 1 }))),
+    [],
+  );
 
   return (
     <NavContext.Provider value={navigate}>
@@ -36,7 +44,13 @@ export function App() {
           ))}
         </nav>
         <main className="main">
-          {Page && <Page key={`${loc.id}:${loc.day ?? ''}`} initialDay={loc.day} />}
+          {Page && (
+            <Page
+              key={`${loc.id}:${loc.day ?? ''}:${loc.quick ?? 0}`}
+              initialDay={loc.day}
+              focusQuick={!!loc.quick}
+            />
+          )}
         </main>
       </div>
     </NavContext.Provider>
