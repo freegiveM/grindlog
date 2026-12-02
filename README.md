@@ -95,4 +95,4 @@ pnpm tauri build
 
 ## 许可证
 
-待定。
+[MIT](LICENSE)

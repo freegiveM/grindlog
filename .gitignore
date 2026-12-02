@@ -1,45 +1,95 @@
-# Dependencies
+# =========================================================
+# Grindlog .gitignore
+# 原则：仓库只包含源码与文档；任何本地数据、个人配置、
+# 凭据、构建产物都不进入版本库。
+# =========================================================
+
+# ---------- Dependencies ----------
 node_modules/
 .pnpm-store/
 
-# Build output
+# ---------- Build output ----------
 dist/
 dist-ssr/
-*.local
+build/
+out/
+*.tsbuildinfo
 
-# Tauri / Rust
-src-tauri/target/
-src-tauri/gen/schemas/
+# ---------- Tauri / Rust ----------
 target/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/WixTools/
+**/*.rs.bk
 
-# Local data (never commit user data)
+# ---------- Local user data (学习数据，绝不提交) ----------
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
 *.sqlite
+*.sqlite3
+data/
 backups/
+exports/
+*.grindlog.json
+grindlog-export-*.json
 
-# Environment
+# ---------- Local-only workspace ----------
+# 个人草稿、笔记、临时文件放在这些目录，不会被提交
+local/
+scratch/
+tmp/
+*.local
+*.local.*
+
+# ---------- Secrets / credentials ----------
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.cer
+*.keystore
+# Tauri updater 签名私钥
+*.key.pub
+.tauri/
 
-# Logs
+# ---------- Logs ----------
 logs/
 *.log
 npm-debug.log*
 pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# Editors / OS
+# ---------- Test / coverage ----------
+coverage/
+.nyc_output/
+
+# ---------- Editors / IDE（可能含本机路径，全部忽略）----------
 .vscode/*
 !.vscode/extensions.json
-!.vscode/settings.json
 .idea/
+.fleet/
+*.code-workspace
 *.swp
+*.swo
+*~
+
+# ---------- AI assistant local files ----------
+.claude/
+CLAUDE.local.md
+.cursor/
+.aider*
+.continue/
+
+# ---------- OS ----------
 .DS_Store
 Thumbs.db
+ehthumbs.db
 Desktop.ini
-
-# Test / coverage
-coverage/
-*.tsbuildinfo
+$RECYCLE.BIN/

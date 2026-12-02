@@ -11,3 +11,4 @@
 
 - 项目文档：README、产品规格、架构设计、数据模型、路线图
 - 仓库规范：贡献指南、`.gitignore`、`.gitattributes`、`.editorconfig`
+- MIT 许可证
