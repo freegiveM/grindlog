@@ -2,15 +2,18 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 
+import { Segmented, type Option } from '../components/Segmented';
 import { errorMessage } from '../features/tasks/useTasks';
 import { formatDay } from '../lib/date';
 import { inTauri } from '../lib/desktop';
+import { applyTheme } from '../lib/theme';
 import {
   repo,
   type AppInfo,
   type BackupInfo,
   type Settings,
   type SettingsPatch,
+  type Theme,
 } from '../repository';
 import '../styles/settings.css';
 
@@ -18,7 +21,12 @@ const NOTICE_MS = 2500;
 const SHOWN_BACKUPS = 5;
 const DESKTOP_ONLY = '仅桌面端可用';
 const JSON_FILTER = [{ name: 'JSON', extensions: ['json'] }];
-const EDITABLE = ['dayCutoff', 'closeToTray', 'quickShortcut', 'backupKeep'] as const;
+const EDITABLE = ['dayCutoff', 'closeToTray', 'quickShortcut', 'backupKeep', 'theme'] as const;
+const THEME_OPTIONS: readonly Option<Theme>[] = [
+  { value: 'system', label: '跟随系统' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+];
 
 function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -108,6 +116,7 @@ export function SettingsPage() {
       const next = await repo.settings.update(patch);
       setSaved(next);
       setDraft(next);
+      applyTheme(next.theme);
       setNotice('设置已保存');
     });
 
@@ -140,6 +149,7 @@ export function SettingsPage() {
       if (!confirmed) return;
       const s = await repo.data.importFrom(path);
       await refresh(false);
+      applyTheme((await repo.settings.get()).theme);
       setNotice(`已导入 ${s.tasks} 条记录、${s.lists} 个题单、${s.reviews} 条待复习`);
     });
 
@@ -163,6 +173,18 @@ export function SettingsPage() {
           </button>
         </div>
       </header>
+
+      <section className="section setting-group" aria-label="外观">
+        <h2>外观</h2>
+        <Row label="主题" hint="深色模式适合夜间刷题；跟随系统时随 Windows 设置切换">
+          <Segmented
+            label="主题"
+            value={draft.theme}
+            options={THEME_OPTIONS}
+            onChange={(t) => set('theme', t)}
+          />
+        </Row>
+      </section>
 
       <section className="section setting-group" aria-label="打卡">
         <h2>打卡</h2>

@@ -18,6 +18,7 @@ use crate::services::{
     lists::{self, ListItem, ListSummary, NewList},
     reviews::{self, ReviewView},
     settings::{self, Settings, SettingsPatch},
+    stats::{self, StatsOverview},
     tasks::{self, NewTask, Status, TaskEdit, TaskView},
     transfer::{self, ImportSummary},
 };
@@ -112,6 +113,21 @@ pub fn history_search(db: State<Db>, query: String) -> AppResult<Vec<TaskView>> 
 #[tauri::command]
 pub fn history_related(db: State<Db>, task_id: i64) -> AppResult<Vec<TaskView>> {
     db.with(|c| history::related(c, task_id))
+}
+
+// ---- stats ----
+
+#[tauri::command]
+pub fn stats_overview(db: State<Db>) -> AppResult<StatsOverview> {
+    db.with(|c| {
+        let today = services::today(c)?;
+        stats::overview(c, &today)
+    })
+}
+
+#[tauri::command]
+pub fn stats_year(db: State<Db>, year: i32) -> AppResult<Vec<DaySummary>> {
+    db.with(|c| stats::year(c, year))
 }
 
 // ---- problem lists ----

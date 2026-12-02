@@ -12,6 +12,8 @@ pub const DAY_CUTOFF_KEY: &str = "day_cutoff";
 pub const CLOSE_TO_TRAY_KEY: &str = "close_to_tray";
 pub const SHORTCUT_KEY: &str = "quick_shortcut";
 pub const BACKUP_KEEP_KEY: &str = "backup_keep";
+pub const THEME_KEY: &str = "theme";
+const THEMES: &[&str] = &["system", "light", "dark"];
 pub const DEFAULT_SHORTCUT: &str = "Alt+Shift+G";
 pub const DEFAULT_CUTOFF: &str = "04:00";
 const DEFAULT_BACKUP_KEEP: usize = 7;
@@ -25,6 +27,8 @@ pub struct Settings {
     pub quick_shortcut: String,
     pub backup_keep: i64,
     pub last_backup_at: Option<String>,
+    /// `system`, `light` or `dark`.
+    pub theme: String,
 }
 
 /// Fields left out are kept as they are.
@@ -39,6 +43,8 @@ pub struct SettingsPatch {
     pub quick_shortcut: Option<String>,
     #[serde(default)]
     pub backup_keep: Option<i64>,
+    #[serde(default)]
+    pub theme: Option<String>,
 }
 
 /// How many backup files to keep.
@@ -56,6 +62,9 @@ pub fn get(conn: &Connection) -> AppResult<Settings> {
         quick_shortcut: get_meta(conn, SHORTCUT_KEY)?.unwrap_or_else(|| DEFAULT_SHORTCUT.into()),
         backup_keep: backup_keep(conn)? as i64,
         last_backup_at: get_meta(conn, backup::LAST_BACKUP_KEY)?,
+        theme: get_meta(conn, THEME_KEY)?
+            .filter(|t| THEMES.contains(&t.as_str()))
+            .unwrap_or_else(|| THEMES[0].into()),
     })
 }
 
@@ -83,6 +92,13 @@ pub fn update(conn: &mut Connection, patch: SettingsPatch) -> AppResult<Settings
             )));
         }
         writes.push((BACKUP_KEEP_KEY, keep.to_string()));
+    }
+    if let Some(theme) = patch.theme {
+        let theme = theme.trim();
+        if !THEMES.contains(&theme) {
+            return Err(AppError::Invalid(format!("unknown theme `{theme}`")));
+        }
+        writes.push((THEME_KEY, theme.into()));
     }
     let tx = conn.transaction()?;
     for (key, value) in &writes {
@@ -134,6 +150,7 @@ mod tests {
                 close_to_tray: Some(false),
                 quick_shortcut: Some(" Ctrl+Alt+K ".into()),
                 backup_keep: Some(3),
+                theme: Some("dark".into()),
             },
         )
         .unwrap();
@@ -147,5 +164,11 @@ mod tests {
             ("05:30", false, "Ctrl+Alt+K", 3)
         );
         assert_eq!(backup_keep(&conn).unwrap(), 3);
+        assert_eq!(s.theme, "dark");
+        let bad_theme = SettingsPatch {
+            theme: Some("neon".into()),
+            ..Default::default()
+        };
+        assert!(update(&mut conn, bad_theme).is_err());
     }
 }

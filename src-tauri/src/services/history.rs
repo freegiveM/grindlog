@@ -19,13 +19,18 @@ pub struct DaySummary {
 /// Per-day totals for a month (`YYYY-MM`); days without tasks are omitted.
 pub fn month(conn: &Connection, month: &str) -> AppResult<Vec<DaySummary>> {
     parse_day(&format!("{month}-01"))?;
+    by_prefix(conn, month)
+}
+
+/// Per-day totals of days starting with `prefix` (`YYYY` or `YYYY-MM`).
+pub(crate) fn by_prefix(conn: &Connection, prefix: &str) -> AppResult<Vec<DaySummary>> {
     let mut stmt = conn.prepare(
         "SELECT day, COUNT(*), SUM(status = 'done'), MAX(source = 'backfill' AND status = 'done')
          FROM tasks
          WHERE deleted_at IS NULL AND day LIKE ?1 || '-%'
          GROUP BY day ORDER BY day",
     )?;
-    let rows = stmt.query_map([month], |r| {
+    let rows = stmt.query_map([prefix], |r| {
         Ok(DaySummary {
             day: r.get(0)?,
             total: r.get(1)?,

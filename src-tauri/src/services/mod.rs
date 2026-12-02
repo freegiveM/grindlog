@@ -7,6 +7,7 @@ pub mod history;
 pub mod lists;
 pub mod reviews;
 pub mod settings;
+pub mod stats;
 pub mod tasks;
 pub mod transfer;
 

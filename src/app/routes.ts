@@ -5,6 +5,7 @@ import { HistoryPage } from '../pages/HistoryPage';
 import { ListsPage } from '../pages/ListsPage';
 import { ReviewPage } from '../pages/ReviewPage';
 import { SettingsPage } from '../pages/SettingsPage';
+import { StatsPage } from '../pages/StatsPage';
 import { TodayPage } from '../pages/TodayPage';
 import type { PageProps } from './nav';
 
@@ -21,6 +22,7 @@ export const ROUTES: Route[] = [
   { id: 'history', label: '历史', icon: 'history', page: HistoryPage },
   { id: 'review', label: '复习', icon: 'review', page: ReviewPage },
   { id: 'lists', label: '题单', icon: 'list', page: ListsPage },
+  { id: 'stats', label: '统计', icon: 'chart', page: StatsPage },
   { id: 'galaxy', label: '星图', icon: 'galaxy' },
   { id: 'settings', label: '设置', icon: 'settings', page: SettingsPage },
 ];

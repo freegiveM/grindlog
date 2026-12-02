@@ -93,6 +93,31 @@ describe('MockRepository', () => {
     await expect(repo.data.exportTo('x.json')).rejects.toThrow();
   });
 
+  it('computes streaks and distributions', async () => {
+    const repo = createMockRepository(null, () => new Date(2026, 10, 6, 12));
+    for (const [day, frontendId] of [
+      ['2026-11-01', '206'],
+      ['2026-11-02', '146'],
+      ['2026-11-03', '1'],
+      ['2026-11-05', '206'],
+    ]) {
+      await repo.tasks.add({ kind: 'lc', frontendId, day, done: true });
+    }
+    await repo.tasks.add({ kind: 'lc', frontendId: '42', day: '2026-11-06' });
+
+    const s = await repo.stats.overview();
+    expect(s).toMatchObject({ currentStreak: 1, bestStreak: 3, activeDays: 4, problemsSolved: 3 });
+    expect(s.byDifficulty).toEqual([
+      { key: 'easy', count: 2 },
+      { key: 'medium', count: 1 },
+    ]);
+    expect(s.byTag.find((c) => c.key === 'linked-list')?.count).toBe(2);
+    expect(s.weekly[s.weekly.length - 1]?.weekStart).toBe('2026-11-02');
+    expect(s.weekly.reduce((n, w) => n + w.lc, 0)).toBe(4);
+    expect(await repo.stats.year(2026)).toHaveLength(5);
+    await expect(repo.settings.update({ theme: 'neon' as never })).rejects.toThrow();
+  });
+
   it('queues the next review round', async () => {
     const repo = createMockRepository(null, () => new Date(2026, 10, 1, 12));
     const t = await repo.tasks.add({ ...lc, day: '2026-11-01' });

@@ -76,6 +76,8 @@ pub fn run() {
             commands::backup_now,
             commands::export_data,
             commands::import_data,
+            commands::stats_overview,
+            commands::stats_year,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

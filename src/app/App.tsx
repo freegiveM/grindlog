@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { Icon } from '../components/Icon';
 import { onQuickEntry } from '../lib/desktop';
+import { applyTheme } from '../lib/theme';
+import { repo } from '../repository';
 import { NavContext, type Navigate } from './nav';
 import { ROUTES } from './routes';
 
@@ -16,6 +18,14 @@ export function App() {
   const [loc, setLoc] = useState<Location>({ id: ROUTES[0].id });
   const Page = (ROUTES.find((r) => r.id === loc.id) ?? ROUTES[0]).page;
   const navigate: Navigate = (id, day) => setLoc({ id, day });
+
+  // The cached theme is applied before render; this syncs it with saved settings.
+  useEffect(() => {
+    repo.settings.get().then(
+      (s) => applyTheme(s.theme),
+      () => {},
+    );
+  }, []);
 
   useEffect(
     () => onQuickEntry(() => setLoc((l) => ({ id: 'today', quick: (l.quick ?? 0) + 1 }))),
