@@ -1,6 +1,8 @@
 //! Business logic. Each submodule owns one domain and takes a plain
 //! `Connection`, so it is testable without Tauri.
 
+pub mod catalog;
+pub mod history;
 pub mod tasks;
 
 use rusqlite::Connection;

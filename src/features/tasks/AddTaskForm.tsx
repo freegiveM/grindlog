@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
 
 import { Segmented } from '../../components/Segmented';
-import type { Difficulty, Kind, Mode, NewTask } from '../../repository';
+import { repo, type Difficulty, type Kind, type Mode, type NewTask } from '../../repository';
 import { BAGU_CATEGORIES, DIFFICULTY_OPTIONS, MODE_OPTIONS } from './labels';
 
 interface Field {
@@ -16,7 +16,7 @@ interface Field {
 const FIELDS: Record<Kind, Field[]> = {
   lc: [
     { name: 'frontendId', placeholder: '题号', className: 'field mono w-num', required: true },
-    { name: 'title', placeholder: '题名', className: 'field grow', required: true },
+    { name: 'title', placeholder: '题名（填题号后自动补全）', className: 'field grow' },
   ],
   bagu: [
     {
@@ -50,6 +50,16 @@ export function AddTaskForm({ kind, day, onAdd, inputRef }: Props) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const ready = FIELDS[kind].every((f) => !f.required || values[f.name].trim());
+
+  /** Fills title / difficulty from the catalog once a problem id is entered. */
+  async function fillFromCatalog() {
+    if (kind !== 'lc' || !values.frontendId.trim() || values.title.trim()) return;
+    const problem = await repo.catalog.lookup(values.frontendId).catch(() => null);
+    if (!problem) return;
+    setValues((s) => (s.title.trim() ? s : { ...s, title: problem.title }));
+    const known = problem.difficulty;
+    if (known) setDifficulty((d) => d || known);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -88,6 +98,7 @@ export function AddTaskForm({ kind, day, onAdd, inputRef }: Props) {
             placeholder={f.placeholder}
             aria-label={f.placeholder}
             list={f.list}
+            onBlur={f.name === 'frontendId' ? () => void fillFromCatalog() : undefined}
             value={values[f.name]}
             onChange={(e) => setValues((s) => ({ ...s, [f.name]: e.target.value }))}
           />

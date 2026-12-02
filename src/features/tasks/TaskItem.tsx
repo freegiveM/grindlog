@@ -4,30 +4,13 @@ import { Icon } from '../../components/Icon';
 import type { Task, TaskEdit } from '../../repository';
 import { taskChips } from './labels';
 import { TaskEditor } from './TaskEditor';
+import { TaskTitle } from './TaskTitle';
 
 interface Props {
   task: Task;
   onToggle: () => void;
   onUpdate: (edit: TaskEdit) => Promise<boolean>;
   onRemove: () => void;
-}
-
-function TaskTitle({ task }: { task: Task }) {
-  if (task.kind === 'lc') {
-    return (
-      <>
-        <span className="mono num">{task.frontendId}</span>
-        {task.title}
-      </>
-    );
-  }
-  return (
-    <>
-      <span className="cat">{task.category}</span>
-      {task.subject}
-      {task.point && <span className="point"> · {task.point}</span>}
-    </>
-  );
 }
 
 export function TaskItem({ task, onToggle, onUpdate, onRemove }: Props) {

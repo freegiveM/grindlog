@@ -1,22 +1,27 @@
 import { useRef, useState } from 'react';
 
+import type { PageProps } from '../app/nav';
 import { Icon } from '../components/Icon';
+import { QuickEntry } from '../features/quick/QuickEntry';
+import { CarryOverBanner } from '../features/tasks/CarryOverBanner';
 import { TaskSection } from '../features/tasks/TaskSection';
 import { useDayTasks, useToday } from '../features/tasks/useTasks';
 import { addDays, dayLabel, diffDays } from '../lib/date';
 import { useHotkeys } from '../lib/useHotkeys';
+import '../styles/today.css';
 
 function eyebrow(offset: number): string {
   if (offset === 0) return '今天';
   return offset < 0 ? `补记 · ${-offset} 天前` : `计划 · ${offset} 天后`;
 }
 
-export function TodayPage() {
+export function TodayPage({ initialDay }: PageProps) {
   const today = useToday();
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialDay ?? null);
   const day = picked ?? today;
-  const { tasks, error, clearError, ...actions } = useDayTasks(day);
+  const { tasks, error, clearError, fail, reload, ...actions } = useDayTasks(day);
   const lcInput = useRef<HTMLInputElement>(null);
+  const quickInput = useRef<HTMLInputElement>(null);
 
   const shift = (n: number) => {
     if (!day) return;
@@ -29,6 +34,7 @@ export function TodayPage() {
     ArrowRight: () => shift(1),
     t: () => setPicked(null),
     n: () => lcInput.current?.focus(),
+    q: () => quickInput.current?.focus(),
   });
 
   if (!day || !today) return null;
@@ -88,6 +94,10 @@ export function TodayPage() {
         </div>
       </div>
 
+      {offset === 0 && <CarryOverBanner day={day} onMoved={reload} onError={fail} />}
+
+      <QuickEntry day={day} onAdd={actions.add} inputRef={quickInput} />
+
       <div className="sections">
         <TaskSection
           title="力扣"
@@ -107,8 +117,8 @@ export function TodayPage() {
       </div>
 
       <p className="hints">
-        <kbd>N</kbd> 新建 · <kbd>←</kbd> <kbd>→</kbd> 切换日期 · <kbd>T</kbd> 回到今天 · 编辑时{' '}
-        <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 保存
+        <kbd>Q</kbd> 快速打卡 · <kbd>N</kbd> 新建 · <kbd>←</kbd> <kbd>→</kbd> 切换日期 ·{' '}
+        <kbd>T</kbd> 回到今天 · 编辑时 <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 保存
       </p>
 
       {error && (

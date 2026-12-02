@@ -36,6 +36,16 @@ export interface Chip {
   tone?: Difficulty | 'accent';
 }
 
+/** `2026-12-01` → `12/01`. */
+const shortDay = (day: string) => day.slice(5).replace('-', '/');
+
+/** Plain-text name of a task, e.g. for headings. */
+export function taskName(t: Task): string {
+  return t.kind === 'lc'
+    ? `${t.frontendId} ${t.title ?? ''}`.trim()
+    : [t.category, t.subject, t.point].filter(Boolean).join(' · ');
+}
+
 /** Small metadata tags shown under a task title. */
 export function taskChips(t: Task): Chip[] {
   const chips: Chip[] = [];
@@ -49,5 +59,6 @@ export function taskChips(t: Task): Chip[] {
   if (t.durationMin != null) chips.push({ label: `${t.durationMin} min` });
   if (t.independent != null) chips.push({ label: t.independent ? '独立完成' : '看了题解' });
   if (t.source === 'backfill') chips.push({ label: '补记' });
+  if (t.carriedFrom) chips.push({ label: `顺延自 ${shortDay(t.carriedFrom)}` });
   return chips;
 }

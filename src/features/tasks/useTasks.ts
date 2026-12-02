@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { logicalDay } from '../../lib/date';
 import { repo, type NewTask, type Task, type TaskEdit } from '../../repository';
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Today's logical day from the backend (falls back to the local clock). */
 export function useToday(): string | null {
@@ -18,18 +18,19 @@ export function useToday(): string | null {
 export function useDayTasks(day: string | null) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!day) return;
     let alive = true;
     repo.tasks.list(day).then(
       (list) => alive && setTasks(list),
-      (e) => alive && setError(message(e)),
+      (e) => alive && setError(errorMessage(e)),
     );
     return () => {
       alive = false;
     };
-  }, [day]);
+  }, [day, version]);
 
   /** Runs a repository call; resolves to whether it succeeded. */
   async function run<T>(op: () => Promise<T>, apply: (value: T) => void): Promise<boolean> {
@@ -37,7 +38,7 @@ export function useDayTasks(day: string | null) {
       apply(await op());
       return true;
     } catch (e) {
-      setError(message(e));
+      setError(errorMessage(e));
       return false;
     }
   }
@@ -48,6 +49,10 @@ export function useDayTasks(day: string | null) {
     tasks,
     error,
     clearError: () => setError(null),
+    /** Shows an error raised outside this hook. */
+    fail: (e: unknown) => setError(errorMessage(e)),
+    /** Re-reads the day, e.g. after tasks were carried over. */
+    reload: () => setVersion((v) => v + 1),
     add: (input: NewTask) =>
       run(
         () => repo.tasks.add(input),

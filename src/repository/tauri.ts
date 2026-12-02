@@ -12,6 +12,17 @@ export function createTauriRepository(): Repository {
       update: (id, edit) => invoke('update_task', { id, edit }),
       setStatus: (id, status) => invoke('set_task_status', { id, status }),
       remove: (id) => invoke('delete_task', { id }),
+      overdueCount: (day) => invoke('overdue_count', { day }),
+      carryOver: (day) => invoke('carry_over', { day }),
+    },
+    catalog: {
+      lookup: (frontendId) => invoke('catalog_lookup', { frontendId }),
+      search: (query, limit) => invoke('catalog_search', { query, limit }),
+    },
+    history: {
+      month: (month) => invoke('history_month', { month }),
+      search: (query) => invoke('history_search', { query }),
+      related: (taskId) => invoke('history_related', { taskId }),
     },
   };
 }

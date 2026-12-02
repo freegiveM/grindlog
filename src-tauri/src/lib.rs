@@ -25,6 +25,13 @@ pub fn run() {
             commands::update_task,
             commands::set_task_status,
             commands::delete_task,
+            commands::overdue_count,
+            commands::carry_over,
+            commands::catalog_lookup,
+            commands::catalog_search,
+            commands::history_month,
+            commands::history_search,
+            commands::history_related,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

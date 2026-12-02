@@ -8,6 +8,8 @@ use tauri::State;
 use crate::error::AppResult;
 use crate::services::{
     self,
+    catalog::{self, CatalogProblem},
+    history::{self, DaySummary},
     tasks::{self, NewTask, Status, TaskEdit, TaskView},
 };
 
@@ -20,10 +22,14 @@ impl Db {
     }
 }
 
+const CATALOG_LIMIT: usize = 8;
+
 #[tauri::command]
 pub fn today(db: State<Db>) -> AppResult<String> {
     db.with(|c| services::today(c))
 }
+
+// ---- tasks ----
 
 #[tauri::command]
 pub fn list_tasks(db: State<Db>, day: String) -> AppResult<Vec<TaskView>> {
@@ -48,4 +54,47 @@ pub fn set_task_status(db: State<Db>, id: i64, status: Status) -> AppResult<Task
 #[tauri::command]
 pub fn delete_task(db: State<Db>, id: i64) -> AppResult<()> {
     db.with(|c| tasks::remove(c, id))
+}
+
+#[tauri::command]
+pub fn overdue_count(db: State<Db>, day: String) -> AppResult<i64> {
+    db.with(|c| tasks::overdue_count(c, &day))
+}
+
+#[tauri::command]
+pub fn carry_over(db: State<Db>, day: String) -> AppResult<usize> {
+    db.with(|c| tasks::carry_over(c, &day))
+}
+
+// ---- catalog ----
+
+#[tauri::command]
+pub fn catalog_lookup(db: State<Db>, frontend_id: String) -> AppResult<Option<CatalogProblem>> {
+    db.with(|c| catalog::lookup(c, &frontend_id))
+}
+
+#[tauri::command]
+pub fn catalog_search(
+    db: State<Db>,
+    query: String,
+    limit: Option<usize>,
+) -> AppResult<Vec<CatalogProblem>> {
+    db.with(|c| catalog::search(c, &query, limit.unwrap_or(CATALOG_LIMIT)))
+}
+
+// ---- history ----
+
+#[tauri::command]
+pub fn history_month(db: State<Db>, month: String) -> AppResult<Vec<DaySummary>> {
+    db.with(|c| history::month(c, &month))
+}
+
+#[tauri::command]
+pub fn history_search(db: State<Db>, query: String) -> AppResult<Vec<TaskView>> {
+    db.with(|c| history::search(c, &query))
+}
+
+#[tauri::command]
+pub fn history_related(db: State<Db>, task_id: i64) -> AppResult<Vec<TaskView>> {
+    db.with(|c| history::related(c, task_id))
 }

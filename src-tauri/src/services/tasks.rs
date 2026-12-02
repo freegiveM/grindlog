@@ -4,6 +4,7 @@
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
+use super::catalog;
 use crate::day::{now_utc, parse_day};
 use crate::error::{AppError, AppResult};
 
@@ -52,7 +53,10 @@ impl Status {
 pub enum Subject {
     Lc {
         frontend_id: String,
+        /// Empty means "take it from the catalog".
+        #[serde(default)]
         title: String,
+        #[serde(default)]
         difficulty: Option<String>,
     },
     Bagu {
@@ -76,6 +80,30 @@ pub struct NewTask {
     /// Record as already completed (quick check-in / backfill).
     #[serde(default)]
     pub done: bool,
+    #[serde(default)]
+    pub duration_min: Option<i64>,
+    #[serde(default)]
+    pub independent: Option<bool>,
+}
+
+#[cfg(test)]
+impl NewTask {
+    /// Planned LeetCode task whose title comes from the catalog.
+    pub fn lc(day: &str, frontend_id: &str) -> Self {
+        NewTask {
+            day: day.into(),
+            subject: Subject::Lc {
+                frontend_id: frontend_id.into(),
+                title: String::new(),
+                difficulty: None,
+            },
+            mode: Mode::Learn,
+            note: String::new(),
+            done: false,
+            duration_min: None,
+            independent: None,
+        }
+    }
 }
 
 /// Full replacement of the editable fields of a task.
@@ -110,19 +138,22 @@ pub struct TaskView {
     pub duration_min: Option<i64>,
     pub independent: Option<bool>,
     pub note: String,
+    /// Original day of a task that was carried over.
+    pub carried_from: Option<String>,
 }
 
-const SELECT_VIEW: &str = "
+pub(crate) const SELECT_VIEW: &str = "
     SELECT t.id, t.day, t.kind, t.mode, t.status, t.source, t.sort_order, t.completed_at,
            p.frontend_id, p.title, p.difficulty, tp.category, tp.subject, tp.point,
-           COALESCE(a.attempt_no, 1), a.duration_min, a.independent, COALESCE(a.note, '')
+           COALESCE(a.attempt_no, 1), a.duration_min, a.independent, COALESCE(a.note, ''),
+           t.carried_from
     FROM tasks t
     LEFT JOIN problems p ON p.id = t.problem_id
     LEFT JOIN topics tp ON tp.id = t.topic_id
     LEFT JOIN attempts a ON a.task_id = t.id
     WHERE t.deleted_at IS NULL";
 
-fn to_view(r: &Row) -> rusqlite::Result<TaskView> {
+pub(crate) fn to_view(r: &Row) -> rusqlite::Result<TaskView> {
     Ok(TaskView {
         id: r.get(0)?,
         day: r.get(1)?,
@@ -142,6 +173,7 @@ fn to_view(r: &Row) -> rusqlite::Result<TaskView> {
         duration_min: r.get(15)?,
         independent: r.get(16)?,
         note: r.get(17)?,
+        carried_from: r.get(18)?,
     })
 }
 
@@ -183,17 +215,31 @@ fn resolve_subject(conn: &Connection, subject: &Subject, now: &str) -> AppResult
             title,
             difficulty,
         } => {
+            let frontend_id = required(frontend_id, "problem id")?;
+            // A bare problem id is enough: title, difficulty and tags come from the catalog.
+            let known = catalog::lookup(conn, &frontend_id)?;
+            let title = match title.trim() {
+                "" => known.as_ref().map(|p| p.title.clone()).ok_or_else(|| {
+                    AppError::Invalid(format!("unknown problem {frontend_id}, title is required"))
+                })?,
+                t => t.to_owned(),
+            };
             let difficulty = difficulty
                 .as_deref()
                 .map(str::trim)
-                .filter(|d| !d.is_empty());
+                .filter(|d| !d.is_empty())
+                .map(str::to_owned)
+                .or_else(|| known.as_ref().and_then(|p| p.difficulty.clone()));
+            let tags = known.map(|p| p.tags).unwrap_or_default();
+            let tags = serde_json::to_string(&tags).unwrap_or_else(|_| "[]".into());
             let id = conn.query_row(
-                "INSERT INTO problems (frontend_id, title, difficulty, created_at) VALUES (?1, ?2, ?3, ?4)
+                "INSERT INTO problems (frontend_id, title, difficulty, tags, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT(frontend_id) DO UPDATE SET
                    title = excluded.title,
                    difficulty = COALESCE(excluded.difficulty, difficulty)
                  RETURNING id",
-                params![required(frontend_id, "problem id")?, required(title, "title")?, difficulty, now],
+                params![frontend_id, title, difficulty, tags, now],
                 |r| r.get(0),
             )?;
             Ok(Resolved {
@@ -233,6 +279,9 @@ fn resolve_subject(conn: &Connection, subject: &Subject, now: &str) -> AppResult
 
 pub fn add(conn: &mut Connection, input: NewTask) -> AppResult<TaskView> {
     parse_day(&input.day)?;
+    if input.duration_min.is_some_and(|m| m < 0) {
+        return Err(AppError::Invalid("duration must not be negative".into()));
+    }
     let today = super::today(conn)?;
     let now = now_utc();
     let tx = conn.transaction()?;
@@ -280,8 +329,16 @@ pub fn add(conn: &mut Connection, input: NewTask) -> AppResult<TaskView> {
         |r| r.get(0),
     )?;
     tx.execute(
-        "INSERT INTO attempts (task_id, attempt_no, note, created_at) VALUES (?1, ?2, ?3, ?4)",
-        params![id, attempt_no, input.note.trim(), now],
+        "INSERT INTO attempts (task_id, attempt_no, duration_min, independent, note, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            id,
+            attempt_no,
+            input.duration_min,
+            input.independent,
+            input.note.trim(),
+            now
+        ],
     )?;
     tx.commit()?;
     get(conn, id)
@@ -322,6 +379,37 @@ pub fn set_status(conn: &Connection, id: i64, status: Status) -> AppResult<TaskV
     get(conn, id)
 }
 
+/// Number of unfinished tasks scheduled before `day`.
+pub fn overdue_count(conn: &Connection, day: &str) -> AppResult<i64> {
+    parse_day(day)?;
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND status = 'planned' AND day < ?1",
+        [day],
+        |r| r.get(0),
+    )?)
+}
+
+/// Moves every unfinished task scheduled before `day` onto `day`, keeping the
+/// first original day in `carried_from`. Returns how many tasks moved.
+pub fn carry_over(conn: &mut Connection, day: &str) -> AppResult<usize> {
+    parse_day(day)?;
+    let tx = conn.transaction()?;
+    let base: i64 = tx.query_row(
+        "SELECT COALESCE(MAX(sort_order), 0) FROM tasks WHERE day = ?1",
+        [day],
+        |r| r.get(0),
+    )?;
+    let moved = tx.execute(
+        "UPDATE tasks
+         SET carried_from = COALESCE(carried_from, day), day = ?1,
+             sort_order = ?2 + sort_order, updated_at = ?3
+         WHERE deleted_at IS NULL AND status = 'planned' AND day < ?1",
+        params![day, base, now_utc()],
+    )?;
+    tx.commit()?;
+    Ok(moved)
+}
+
 /// Soft delete, so a mistaken delete can be restored later.
 pub fn remove(conn: &Connection, id: i64) -> AppResult<()> {
     let now = now_utc();
@@ -351,6 +439,8 @@ mod tests {
             mode: Mode::Learn,
             note: String::new(),
             done: false,
+            duration_min: None,
+            independent: None,
         }
     }
 
@@ -392,6 +482,35 @@ mod tests {
             remove(&conn, first.id),
             Err(AppError::NotFound(_))
         ));
+    }
+
+    #[test]
+    fn bare_problem_id_uses_catalog() {
+        let mut conn = open_in_memory().unwrap();
+        let t = add(&mut conn, NewTask::lc("2026-12-02", "146")).unwrap();
+        assert_eq!(
+            (t.title.as_deref(), t.difficulty.as_deref()),
+            (Some("LRU 缓存"), Some("medium"))
+        );
+        assert!(add(&mut conn, NewTask::lc("2026-12-02", "99999")).is_err());
+    }
+
+    #[test]
+    fn carries_unfinished_tasks_forward() {
+        let mut conn = open_in_memory().unwrap();
+        let a = add(&mut conn, NewTask::lc("2026-11-01", "206")).unwrap();
+        let b = add(&mut conn, NewTask::lc("2026-11-01", "146")).unwrap();
+        set_status(&conn, b.id, Status::Done).unwrap();
+
+        assert_eq!(overdue_count(&conn, "2026-11-05").unwrap(), 1);
+        assert_eq!(carry_over(&mut conn, "2026-11-05").unwrap(), 1);
+        let moved = get(&conn, a.id).unwrap();
+        assert_eq!(
+            (moved.day.as_str(), moved.carried_from.as_deref()),
+            ("2026-11-05", Some("2026-11-01"))
+        );
+        assert_eq!(get(&conn, b.id).unwrap().day, "2026-11-01");
+        assert_eq!(overdue_count(&conn, "2026-11-05").unwrap(), 0);
     }
 
     #[test]
