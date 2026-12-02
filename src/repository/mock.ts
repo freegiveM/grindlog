@@ -1,10 +1,19 @@
 import builtinCatalog from '../../resources/catalog/hot100.json';
 import { isDay, logicalDay } from '../lib/date';
-import type { CatalogProblem, DaySummary, NewTask, Repository, Review, Task } from './types';
+import type {
+  CatalogProblem,
+  DaySummary,
+  NewTask,
+  ProblemList,
+  Repository,
+  Review,
+  Task,
+} from './types';
 
 const STORAGE_KEY = 'grindlog.mock.v1';
 const BUILTIN = builtinCatalog as CatalogProblem[];
 const SEARCH_LIMIT = 200;
+const BUILTIN_LIST = { name: '力扣热题 100', description: '内置题单，离线可用' };
 
 type SubjectFields = Pick<
   Task,
@@ -21,11 +30,22 @@ interface MockReview {
   createdFromTaskId: number | null;
 }
 
+interface MockList {
+  id: number;
+  name: string;
+  description: string;
+  items: CatalogProblem[];
+}
+
 interface State {
   nextId: number;
   tasks: Task[];
   nextReviewId: number;
   reviews: MockReview[];
+  nextListId: number;
+  lists: MockList[];
+  /** The built-in list was created once; deleting it is permanent. */
+  listsSeeded: boolean;
 }
 
 function required(value: string | undefined, field: string): string {
@@ -68,12 +88,23 @@ function load(storage: Storage | null): State {
         tasks: s.tasks ?? [],
         nextReviewId: s.nextReviewId ?? 1,
         reviews: s.reviews ?? [],
+        nextListId: s.nextListId ?? 1,
+        lists: s.lists ?? [],
+        listsSeeded: s.listsSeeded ?? false,
       };
     }
   } catch {
     // Corrupt preview data: start fresh.
   }
-  return { nextId: 1, tasks: [], nextReviewId: 1, reviews: [] };
+  return {
+    nextId: 1,
+    tasks: [],
+    nextReviewId: 1,
+    reviews: [],
+    nextListId: 1,
+    lists: [],
+    listsSeeded: false,
+  };
 }
 
 /**
@@ -87,6 +118,11 @@ export function createMockRepository(
 ): Repository {
   const state = load(storage);
   const save = () => storage?.setItem(STORAGE_KEY, JSON.stringify(state));
+
+  if (!state.listsSeeded) {
+    state.lists.push({ id: state.nextListId++, ...BUILTIN_LIST, items: structuredClone(BUILTIN) });
+    state.listsSeeded = true;
+  }
 
   /** Problems the user entered win over the built-in list. */
   function ownProblems(): CatalogProblem[] {
@@ -175,6 +211,27 @@ export function createMockRepository(
     for (const r of state.reviews) {
       if (!r.doneAt && r.key === key && t.day >= r.dueDay) r.doneAt = now().toISOString();
     }
+  }
+
+  const doneOn = (frontendId: string) =>
+    state.tasks.filter(
+      (t) => t.frontendId != null && sameId(t.frontendId, frontendId) && t.status === 'done',
+    );
+
+  function listSummary(l: MockList): ProblemList {
+    return {
+      id: l.id,
+      name: l.name,
+      description: l.description,
+      total: l.items.length,
+      done: l.items.filter((p) => doneOn(p.frontendId).length > 0).length,
+    };
+  }
+
+  function findList(id: number): MockList {
+    const list = state.lists.find((l) => l.id === id);
+    if (!list) throw new Error('problem list not found');
+    return list;
   }
 
   function find(id: number): Task {
@@ -363,6 +420,70 @@ export function createMockRepository(
           .filter((t) => subjectKey(t) === key)
           .sort(oldestFirst)
           .map(out);
+      },
+    },
+
+    lists: {
+      async list() {
+        return state.lists.map(listSummary);
+      },
+
+      async items(listId) {
+        return findList(listId).items.map((p) => {
+          const done = doneOn(p.frontendId).sort(oldestFirst);
+          return {
+            frontendId: p.frontendId,
+            title: lookup(p.frontendId)?.title ?? p.title,
+            difficulty: p.difficulty,
+            doneCount: done.length,
+            lastDay: done.length ? done[done.length - 1].day : null,
+            planned: state.tasks.some(
+              (t) =>
+                t.frontendId != null &&
+                sameId(t.frontendId, p.frontendId) &&
+                t.status === 'planned',
+            ),
+          };
+        });
+      },
+
+      async create(input) {
+        const name = required(input.name, 'list name');
+        if (state.lists.some((l) => l.name === name)) {
+          throw new Error(`invalid input: list \`${name}\` already exists`);
+        }
+        const items: CatalogProblem[] = [];
+        for (const item of input.items) {
+          const frontendId = required(item.frontendId, 'problem id');
+          if (items.some((p) => sameId(p.frontendId, frontendId))) continue;
+          const known = lookup(frontendId);
+          const title = item.title?.trim() || known?.title;
+          if (!title) {
+            throw new Error(`invalid input: unknown problem ${frontendId}, title is required`);
+          }
+          items.push({
+            frontendId,
+            title,
+            difficulty: item.difficulty ?? known?.difficulty ?? null,
+            tags: known?.tags ?? [],
+          });
+        }
+        if (!items.length) throw new Error('invalid input: list has no problems');
+        const list = {
+          id: state.nextListId++,
+          name,
+          description: input.description?.trim() ?? '',
+          items,
+        };
+        state.lists.push(list);
+        save();
+        return listSummary(list);
+      },
+
+      async remove(id) {
+        findList(id);
+        state.lists = state.lists.filter((l) => l.id !== id);
+        save();
       },
     },
 

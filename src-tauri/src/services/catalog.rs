@@ -35,6 +35,11 @@ fn to_problem(r: &Row) -> rusqlite::Result<CatalogProblem> {
     })
 }
 
+/// The whole built-in list, in its original order.
+pub fn builtin_all() -> &'static [CatalogProblem] {
+    &BUILTIN
+}
+
 /// Entry of the built-in list only.
 pub fn builtin(frontend_id: &str) -> Option<&'static CatalogProblem> {
     let id = frontend_id.trim();

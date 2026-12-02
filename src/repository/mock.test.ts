@@ -41,6 +41,42 @@ describe('MockRepository', () => {
     expect(await repo.reviews.list()).toEqual([]);
   });
 
+  it('seeds Hot 100 once and tracks list progress', async () => {
+    const repo = createMockRepository(null, () => new Date(2026, 11, 2, 12));
+    const [hot] = await repo.lists.list();
+    expect(hot).toMatchObject({ name: '力扣热题 100', done: 0 });
+    expect(hot.total).toBeGreaterThan(50);
+
+    await repo.tasks.add({ kind: 'lc', frontendId: '206', day: '2026-12-02', done: true });
+    await repo.tasks.add({ kind: 'lc', frontendId: '146', day: '2026-12-02' });
+    expect((await repo.lists.list())[0].done).toBe(1);
+    const items = await repo.lists.items(hot.id);
+    expect(items.find((i) => i.frontendId === '206')).toMatchObject({
+      doneCount: 1,
+      planned: false,
+    });
+    expect(items.find((i) => i.frontendId === '146')?.planned).toBe(true);
+
+    await expect(
+      repo.lists.create({ name: 'x', items: [{ frontendId: '99999' }] }),
+    ).rejects.toThrow();
+    const own = await repo.lists.create({
+      name: '自选',
+      items: [
+        { frontendId: '206' },
+        { frontendId: '206' },
+        { frontendId: '99999', title: '自定义' },
+      ],
+    });
+    expect(own.total).toBe(2);
+    await expect(
+      repo.lists.create({ name: '自选', items: [{ frontendId: '1' }] }),
+    ).rejects.toThrow();
+
+    await repo.lists.remove(hot.id);
+    expect((await repo.lists.list()).map((l) => l.name)).toEqual(['自选']);
+  });
+
   it('queues the next review round', async () => {
     const repo = createMockRepository(null, () => new Date(2026, 10, 1, 12));
     const t = await repo.tasks.add({ ...lc, day: '2026-11-01' });

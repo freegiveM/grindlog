@@ -3,6 +3,7 @@
 
 pub mod catalog;
 pub mod history;
+pub mod lists;
 pub mod reviews;
 pub mod tasks;
 

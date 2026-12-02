@@ -88,6 +88,38 @@ export interface Review {
   lastNote: string;
 }
 
+/** A problem list with progress: `done` problems have a completed task. */
+export interface ProblemList {
+  id: number;
+  name: string;
+  description: string;
+  total: number;
+  done: number;
+}
+
+export interface ProblemListItem {
+  frontendId: string;
+  title: string;
+  difficulty: Difficulty | null;
+  doneCount: number;
+  lastDay: string | null;
+  /** An unfinished task on this problem exists. */
+  planned: boolean;
+}
+
+/** A missing `title` is filled from the catalog. */
+export interface ImportItem {
+  frontendId: string;
+  title?: string;
+  difficulty?: Difficulty | null;
+}
+
+export interface NewList {
+  name: string;
+  description?: string;
+  items: ImportItem[];
+}
+
 export interface TaskRepository {
   list(day: string): Promise<Task[]>;
   add(input: NewTask): Promise<Task>;
@@ -124,6 +156,15 @@ export interface ReviewRepository {
   remove(id: number): Promise<void>;
 }
 
+export interface ListRepository {
+  list(): Promise<ProblemList[]>;
+  /** Problems of a list in order, with per-problem progress. */
+  items(listId: number): Promise<ProblemListItem[]>;
+  /** Imports a list; fails as a whole if a problem is unknown and untitled. */
+  create(input: NewList): Promise<ProblemList>;
+  remove(id: number): Promise<void>;
+}
+
 /** Split by domain; new domains (insights…) are added as fields. */
 export interface Repository {
   today(): Promise<string>;
@@ -131,4 +172,5 @@ export interface Repository {
   catalog: CatalogRepository;
   history: HistoryRepository;
   reviews: ReviewRepository;
+  lists: ListRepository;
 }

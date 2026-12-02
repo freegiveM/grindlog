@@ -24,6 +24,12 @@ export function createTauriRepository(): Repository {
       search: (query) => invoke('history_search', { query }),
       related: (taskId) => invoke('history_related', { taskId }),
     },
+    lists: {
+      list: () => invoke('list_problem_lists'),
+      items: (listId) => invoke('problem_list_items', { listId }),
+      create: (input) => invoke('import_problem_list', { input }),
+      remove: (id) => invoke('delete_problem_list', { id }),
+    },
     reviews: {
       list: () => invoke('list_reviews'),
       schedule: (taskId, dueDay) => invoke('schedule_review', { taskId, dueDay }),

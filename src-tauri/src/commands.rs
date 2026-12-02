@@ -10,6 +10,7 @@ use crate::services::{
     self,
     catalog::{self, CatalogProblem},
     history::{self, DaySummary},
+    lists::{self, ListItem, ListSummary, NewList},
     reviews::{self, ReviewView},
     tasks::{self, NewTask, Status, TaskEdit, TaskView},
 };
@@ -98,6 +99,28 @@ pub fn history_search(db: State<Db>, query: String) -> AppResult<Vec<TaskView>> 
 #[tauri::command]
 pub fn history_related(db: State<Db>, task_id: i64) -> AppResult<Vec<TaskView>> {
     db.with(|c| history::related(c, task_id))
+}
+
+// ---- problem lists ----
+
+#[tauri::command]
+pub fn list_problem_lists(db: State<Db>) -> AppResult<Vec<ListSummary>> {
+    db.with(|c| lists::list(c))
+}
+
+#[tauri::command]
+pub fn problem_list_items(db: State<Db>, list_id: i64) -> AppResult<Vec<ListItem>> {
+    db.with(|c| lists::items(c, list_id))
+}
+
+#[tauri::command]
+pub fn import_problem_list(db: State<Db>, input: NewList) -> AppResult<ListSummary> {
+    db.with(|c| lists::create(c, input))
+}
+
+#[tauri::command]
+pub fn delete_problem_list(db: State<Db>, id: i64) -> AppResult<()> {
+    db.with(|c| lists::remove(c, id))
 }
 
 // ---- reviews ----

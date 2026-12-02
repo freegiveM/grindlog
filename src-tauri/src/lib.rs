@@ -14,7 +14,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let path = app.path().app_data_dir()?.join("data.db");
-            let conn = db::open(&path)?;
+            let mut conn = db::open(&path)?;
+            services::lists::ensure_builtin(&mut conn)?;
             app.manage(commands::Db(Mutex::new(conn)));
             Ok(())
         })
@@ -32,6 +33,10 @@ pub fn run() {
             commands::history_month,
             commands::history_search,
             commands::history_related,
+            commands::list_problem_lists,
+            commands::problem_list_items,
+            commands::import_problem_list,
+            commands::delete_problem_list,
             commands::list_reviews,
             commands::schedule_review,
             commands::reschedule_review,
