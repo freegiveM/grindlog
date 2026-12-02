@@ -77,6 +77,22 @@ describe('MockRepository', () => {
     expect((await repo.lists.list()).map((l) => l.name)).toEqual(['自选']);
   });
 
+  it('validates settings and applies the day cutoff', async () => {
+    const repo = createMockRepository(null, () => new Date(2026, 11, 3, 4, 30));
+    expect(await repo.today()).toBe('2026-12-03');
+
+    await expect(
+      repo.settings.update({ dayCutoff: '25:00', closeToTray: false }),
+    ).rejects.toThrow();
+    expect((await repo.settings.get()).closeToTray).toBe(true);
+    await expect(repo.settings.update({ backupKeep: 0 })).rejects.toThrow();
+
+    const s = await repo.settings.update({ dayCutoff: '5:00', quickShortcut: ' Ctrl+Alt+K ' });
+    expect(s).toMatchObject({ dayCutoff: '05:00', quickShortcut: 'Ctrl+Alt+K' });
+    expect(await repo.today()).toBe('2026-12-02');
+    await expect(repo.data.exportTo('x.json')).rejects.toThrow();
+  });
+
   it('queues the next review round', async () => {
     const repo = createMockRepository(null, () => new Date(2026, 10, 1, 12));
     const t = await repo.tasks.add({ ...lc, day: '2026-11-01' });

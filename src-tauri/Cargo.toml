@@ -25,6 +25,7 @@ thiserror = "2.0.21"
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-window-state = "2.5.1"
 tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-dialog = "2.9.0"
 
 # See https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

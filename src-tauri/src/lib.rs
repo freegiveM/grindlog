@@ -22,12 +22,22 @@ pub fn run() {
                 .with_handler(desktop::on_shortcut)
                 .build(),
         )
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let path = app.path().app_data_dir()?.join("data.db");
-            let mut conn = db::open(&path)?;
+            let data_dir = app.path().app_data_dir()?;
+            let db_file = data_dir.join("data.db");
+            let backup_dir = data_dir.join("backups");
+            let mut conn = db::open(&db_file)?;
             services::lists::ensure_builtin(&mut conn)?;
+            if let Err(e) = services::backup::daily(&conn, &backup_dir) {
+                eprintln!("grindlog: daily backup failed: {e}");
+            }
             app.manage(commands::Db(Mutex::new(conn)));
+            app.manage(commands::AppPaths {
+                db_file,
+                backup_dir,
+            });
 
             desktop::setup_tray(app)?;
             if let Err(e) = desktop::register_shortcut(app.handle()) {
@@ -59,6 +69,13 @@ pub fn run() {
             commands::reschedule_review,
             commands::complete_review,
             commands::delete_review,
+            commands::app_info,
+            commands::get_settings,
+            commands::update_settings,
+            commands::list_backups,
+            commands::backup_now,
+            commands::export_data,
+            commands::import_data,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

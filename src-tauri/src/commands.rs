@@ -1,21 +1,34 @@
 //! Thin Tauri command layer: lock the connection and delegate to services.
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use rusqlite::Connection;
-use tauri::State;
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{AppHandle, State};
 
-use crate::error::AppResult;
+use crate::desktop;
+use crate::error::{AppError, AppResult};
 use crate::services::{
     self,
+    backup::{self, BackupInfo},
     catalog::{self, CatalogProblem},
     history::{self, DaySummary},
     lists::{self, ListItem, ListSummary, NewList},
     reviews::{self, ReviewView},
+    settings::{self, Settings, SettingsPatch},
     tasks::{self, NewTask, Status, TaskEdit, TaskView},
+    transfer::{self, ImportSummary},
 };
 
 pub struct Db(pub Mutex<Connection>);
+
+/// Files the app owns, resolved once at startup.
+pub struct AppPaths {
+    pub db_file: PathBuf,
+    pub backup_dir: PathBuf,
+}
 
 impl Db {
     fn with<T>(&self, f: impl FnOnce(&mut Connection) -> AppResult<T>) -> AppResult<T> {
@@ -148,4 +161,90 @@ pub fn complete_review(db: State<Db>, id: i64, next_due: Option<String>) -> AppR
 #[tauri::command]
 pub fn delete_review(db: State<Db>, id: i64) -> AppResult<()> {
     db.with(|c| reviews::remove(c, id))
+}
+
+// ---- settings & data ----
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    version: String,
+    db_file: String,
+    backup_dir: String,
+}
+
+#[tauri::command]
+pub fn app_info(app: AppHandle, paths: State<AppPaths>) -> AppInfo {
+    AppInfo {
+        version: app.package_info().version.to_string(),
+        db_file: paths.db_file.to_string_lossy().into_owned(),
+        backup_dir: paths.backup_dir.to_string_lossy().into_owned(),
+    }
+}
+
+#[tauri::command]
+pub fn get_settings(db: State<Db>) -> AppResult<Settings> {
+    db.with(|c| settings::get(c))
+}
+
+/// Saves settings; a shortcut that cannot be registered is rolled back.
+#[tauri::command]
+pub fn update_settings(app: AppHandle, db: State<Db>, patch: SettingsPatch) -> AppResult<Settings> {
+    let before = db.with(|c| settings::get(c))?;
+    let shortcut_changed = patch
+        .quick_shortcut
+        .as_deref()
+        .is_some_and(|s| s.trim() != before.quick_shortcut);
+    let after = db.with(|c| settings::update(c, patch))?;
+    if shortcut_changed && let Err(e) = desktop::register_shortcut(&app) {
+        let restore = SettingsPatch {
+            quick_shortcut: Some(before.quick_shortcut),
+            ..Default::default()
+        };
+        db.with(|c| settings::update(c, restore))?;
+        let _ = desktop::register_shortcut(&app);
+        return Err(AppError::Invalid(e));
+    }
+    Ok(after)
+}
+
+#[tauri::command]
+pub fn list_backups(paths: State<AppPaths>) -> AppResult<Vec<BackupInfo>> {
+    backup::list(&paths.backup_dir)
+}
+
+#[tauri::command]
+pub fn backup_now(db: State<Db>, paths: State<AppPaths>) -> AppResult<Vec<BackupInfo>> {
+    db.with(|c| backup::snapshot(c, &paths.backup_dir, Some("manual")))?;
+    backup::list(&paths.backup_dir)
+}
+
+#[tauri::command]
+pub fn export_data(db: State<Db>, path: String) -> AppResult<()> {
+    let data = db.with(|c| transfer::export(c))?;
+    let text = serde_json::to_string_pretty(&data).map_err(|e| AppError::Invalid(e.to_string()))?;
+    std::fs::write(path, text)?;
+    Ok(())
+}
+
+/// Replaces all data with an export file, after backing up the current data.
+#[tauri::command]
+pub fn import_data(
+    app: AppHandle,
+    db: State<Db>,
+    paths: State<AppPaths>,
+    path: String,
+) -> AppResult<ImportSummary> {
+    let text = std::fs::read_to_string(path)?;
+    let data: Value = serde_json::from_str(&text)
+        .map_err(|e| AppError::Invalid(format!("file is not valid JSON: {e}")))?;
+    let summary = db.with(|c| {
+        backup::snapshot(c, &paths.backup_dir, Some("pre-import"))?;
+        transfer::import(c, &data)
+    })?;
+    // Imported settings may carry another shortcut.
+    if let Err(e) = desktop::register_shortcut(&app) {
+        eprintln!("grindlog: {e}");
+    }
+    Ok(summary)
 }

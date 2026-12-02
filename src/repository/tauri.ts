@@ -30,6 +30,17 @@ export function createTauriRepository(): Repository {
       create: (input) => invoke('import_problem_list', { input }),
       remove: (id) => invoke('delete_problem_list', { id }),
     },
+    settings: {
+      get: () => invoke('get_settings'),
+      update: (patch) => invoke('update_settings', { patch }),
+      info: () => invoke('app_info'),
+    },
+    data: {
+      backups: () => invoke('list_backups'),
+      backupNow: () => invoke('backup_now'),
+      exportTo: (path) => invoke('export_data', { path }),
+      importFrom: (path) => invoke('import_data', { path }),
+    },
     reviews: {
       list: () => invoke('list_reviews'),
       schedule: (taskId, dueDay) => invoke('schedule_review', { taskId, dueDay }),

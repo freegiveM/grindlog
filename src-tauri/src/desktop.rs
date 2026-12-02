@@ -8,14 +8,11 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, S
 
 use crate::commands::Db;
 use crate::db;
+use crate::services::settings::{CLOSE_TO_TRAY_KEY, DEFAULT_SHORTCUT, SHORTCUT_KEY};
 
 pub const MAIN_WINDOW: &str = "main";
 /// Frontend event: open Today and focus the quick-entry bar.
 pub const QUICK_ENTRY_EVENT: &str = "grindlog://quick-entry";
-
-pub const CLOSE_TO_TRAY_KEY: &str = "close_to_tray";
-pub const SHORTCUT_KEY: &str = "quick_shortcut";
-pub const DEFAULT_SHORTCUT: &str = "Alt+Shift+G";
 
 /// Brings the main window to the front, restoring it from the tray if hidden.
 pub fn show_main(app: &AppHandle) {

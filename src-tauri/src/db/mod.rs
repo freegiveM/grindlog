@@ -1,6 +1,6 @@
 //! SQLite connection setup and schema migrations.
 
-mod migrations;
+pub(crate) mod migrations;
 
 use std::path::Path;
 

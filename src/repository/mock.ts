@@ -7,12 +7,22 @@ import type {
   ProblemList,
   Repository,
   Review,
+  Settings,
   Task,
 } from './types';
 
 const STORAGE_KEY = 'grindlog.mock.v1';
 const BUILTIN = builtinCatalog as CatalogProblem[];
 const SEARCH_LIMIT = 200;
+const DEFAULT_SETTINGS: Settings = {
+  dayCutoff: '04:00',
+  closeToTray: true,
+  quickShortcut: 'Alt+Shift+G',
+  backupKeep: 7,
+  lastBackupAt: null,
+};
+const CUTOFF = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+const DESKTOP_ONLY = '浏览器预览不支持该操作，请在桌面端使用';
 const BUILTIN_LIST = { name: '力扣热题 100', description: '内置题单，离线可用' };
 
 type SubjectFields = Pick<
@@ -46,6 +56,7 @@ interface State {
   lists: MockList[];
   /** The built-in list was created once; deleting it is permanent. */
   listsSeeded: boolean;
+  settings: Settings;
 }
 
 function required(value: string | undefined, field: string): string {
@@ -91,6 +102,7 @@ function load(storage: Storage | null): State {
         nextListId: s.nextListId ?? 1,
         lists: s.lists ?? [],
         listsSeeded: s.listsSeeded ?? false,
+        settings: { ...DEFAULT_SETTINGS, ...s.settings },
       };
     }
   } catch {
@@ -104,6 +116,7 @@ function load(storage: Storage | null): State {
     nextListId: 1,
     lists: [],
     listsSeeded: false,
+    settings: { ...DEFAULT_SETTINGS },
   };
 }
 
@@ -234,6 +247,8 @@ export function createMockRepository(
     return list;
   }
 
+  const today = () => logicalDay(now(), state.settings.dayCutoff);
+
   function find(id: number): Task {
     const task = state.tasks.find((t) => t.id === id);
     if (!task) throw new Error('task not found');
@@ -248,7 +263,7 @@ export function createMockRepository(
   }
 
   return {
-    today: async () => logicalDay(now()),
+    today: async () => today(),
 
     tasks: {
       async list(day) {
@@ -287,7 +302,7 @@ export function createMockRepository(
           kind: input.kind,
           mode: input.mode ?? 'learn',
           status: input.done ? 'done' : 'planned',
-          source: input.day < logicalDay(now()) ? 'backfill' : 'planned',
+          source: input.day < today() ? 'backfill' : 'planned',
           sortOrder: Math.max(0, ...sameDay.map((t) => t.sortOrder)) + 1,
           completedAt: input.done ? stamp : null,
           ...fields,
@@ -484,6 +499,55 @@ export function createMockRepository(
         findList(id);
         state.lists = state.lists.filter((l) => l.id !== id);
         save();
+      },
+    },
+
+    settings: {
+      async get() {
+        return { ...state.settings };
+      },
+
+      async update(patch) {
+        const next = { ...state.settings };
+        if (patch.dayCutoff != null) {
+          const m = CUTOFF.exec(patch.dayCutoff.trim());
+          if (!m)
+            throw new Error(`invalid input: day cutoff must be HH:MM, got \`${patch.dayCutoff}\``);
+          next.dayCutoff = `${m[1].padStart(2, '0')}:${m[2]}`;
+        }
+        if (patch.closeToTray != null) next.closeToTray = patch.closeToTray;
+        if (patch.quickShortcut != null) {
+          next.quickShortcut = required(patch.quickShortcut, 'shortcut');
+        }
+        if (patch.backupKeep != null) {
+          const n = patch.backupKeep;
+          if (!Number.isInteger(n) || n < 1 || n > 100) {
+            throw new Error('invalid input: backup count must be between 1 and 100');
+          }
+          next.backupKeep = n;
+        }
+        state.settings = next;
+        save();
+        return { ...next };
+      },
+
+      async info() {
+        return null;
+      },
+    },
+
+    data: {
+      async backups() {
+        return [];
+      },
+      async backupNow() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async exportTo() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async importFrom() {
+        throw new Error(DESKTOP_ONLY);
       },
     },
 

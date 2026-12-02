@@ -120,6 +120,37 @@ export interface NewList {
   items: ImportItem[];
 }
 
+export interface Settings {
+  /** `HH:MM`; earlier times count as the previous day. */
+  dayCutoff: string;
+  closeToTray: boolean;
+  quickShortcut: string;
+  backupKeep: number;
+  lastBackupAt: string | null;
+}
+
+export type SettingsPatch = Partial<Omit<Settings, 'lastBackupAt'>>;
+
+/** Desktop only. */
+export interface AppInfo {
+  version: string;
+  dbFile: string;
+  backupDir: string;
+}
+
+export interface BackupInfo {
+  name: string;
+  path: string;
+  size: number;
+}
+
+export interface ImportSummary {
+  tasks: number;
+  problems: number;
+  reviews: number;
+  lists: number;
+}
+
 export interface TaskRepository {
   list(day: string): Promise<Task[]>;
   add(input: NewTask): Promise<Task>;
@@ -165,6 +196,24 @@ export interface ListRepository {
   remove(id: number): Promise<void>;
 }
 
+export interface SettingsRepository {
+  get(): Promise<Settings>;
+  /** Validates every field first; nothing is saved if one is invalid. */
+  update(patch: SettingsPatch): Promise<Settings>;
+  /** `null` in the browser preview. */
+  info(): Promise<AppInfo | null>;
+}
+
+/** Backups and file transfer; desktop only except `backups`. */
+export interface DataRepository {
+  /** Newest first. */
+  backups(): Promise<BackupInfo[]>;
+  backupNow(): Promise<BackupInfo[]>;
+  exportTo(path: string): Promise<void>;
+  /** Replaces all data with the file's, after an automatic backup. */
+  importFrom(path: string): Promise<ImportSummary>;
+}
+
 /** Split by domain; new domains (insights…) are added as fields. */
 export interface Repository {
   today(): Promise<string>;
@@ -173,4 +222,6 @@ export interface Repository {
   history: HistoryRepository;
   reviews: ReviewRepository;
   lists: ListRepository;
+  settings: SettingsRepository;
+  data: DataRepository;
 }

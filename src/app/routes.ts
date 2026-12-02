@@ -4,6 +4,7 @@ import type { IconName } from '../components/Icon';
 import { HistoryPage } from '../pages/HistoryPage';
 import { ListsPage } from '../pages/ListsPage';
 import { ReviewPage } from '../pages/ReviewPage';
+import { SettingsPage } from '../pages/SettingsPage';
 import { TodayPage } from '../pages/TodayPage';
 import type { PageProps } from './nav';
 
@@ -21,5 +22,5 @@ export const ROUTES: Route[] = [
   { id: 'review', label: '复习', icon: 'review', page: ReviewPage },
   { id: 'lists', label: '题单', icon: 'list', page: ListsPage },
   { id: 'galaxy', label: '星图', icon: 'galaxy' },
-  { id: 'settings', label: '设置', icon: 'settings' },
+  { id: 'settings', label: '设置', icon: 'settings', page: SettingsPage },
 ];
