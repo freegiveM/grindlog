@@ -1,20 +1,32 @@
 import builtinCatalog from '../../resources/catalog/hot100.json';
 import { isDay, logicalDay } from '../lib/date';
-import type { CatalogProblem, DaySummary, NewTask, Repository, Task } from './types';
+import type { CatalogProblem, DaySummary, NewTask, Repository, Review, Task } from './types';
 
 const STORAGE_KEY = 'grindlog.mock.v1';
 const BUILTIN = builtinCatalog as CatalogProblem[];
 const SEARCH_LIMIT = 200;
 
-interface State {
-  nextId: number;
-  tasks: Task[];
-}
-
 type SubjectFields = Pick<
   Task,
   'frontendId' | 'title' | 'difficulty' | 'category' | 'subject' | 'point'
 >;
+
+interface MockReview {
+  id: number;
+  kind: Task['kind'];
+  key: string;
+  fields: SubjectFields;
+  dueDay: string;
+  doneAt: string | null;
+  createdFromTaskId: number | null;
+}
+
+interface State {
+  nextId: number;
+  tasks: Task[];
+  nextReviewId: number;
+  reviews: MockReview[];
+}
 
 function required(value: string | undefined, field: string): string {
   const v = value?.trim() ?? '';
@@ -29,6 +41,15 @@ function assertDay(day: string) {
 const subjectKey = (t: SubjectFields) =>
   t.frontendId != null ? `lc:${t.frontendId}` : `bagu:${t.category}|${t.subject}|${t.point}`;
 
+const pickFields = (t: SubjectFields): SubjectFields => ({
+  frontendId: t.frontendId,
+  title: t.title,
+  difficulty: t.difficulty,
+  category: t.category,
+  subject: t.subject,
+  point: t.point,
+});
+
 const sameId = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
 const oldestFirst = (a: Task, b: Task) => a.day.localeCompare(b.day) || a.id - b.id;
 const newestFirst = (a: Task, b: Task) => -oldestFirst(a, b);
@@ -40,17 +61,25 @@ function defaultStorage(): Storage | null {
 function load(storage: Storage | null): State {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as State;
+    if (raw) {
+      const s = JSON.parse(raw) as Partial<State>;
+      return {
+        nextId: s.nextId ?? 1,
+        tasks: s.tasks ?? [],
+        nextReviewId: s.nextReviewId ?? 1,
+        reviews: s.reviews ?? [],
+      };
+    }
   } catch {
     // Corrupt preview data: start fresh.
   }
-  return { nextId: 1, tasks: [] };
+  return { nextId: 1, tasks: [], nextReviewId: 1, reviews: [] };
 }
 
 /**
  * In-memory stand-in for the Rust backend, used for browser preview and tests.
  * Keeps the same semantics: attempt counting, backfill detection, catalog
- * fallback, carry-over and validation.
+ * fallback, carry-over, review settling and validation.
  */
 export function createMockRepository(
   storage: Storage | null = defaultStorage(),
@@ -104,6 +133,50 @@ export function createMockRepository(
     };
   }
 
+  function reviewDue(t: Task): string | null {
+    const key = subjectKey(t);
+    const due = state.reviews
+      .filter((r) => !r.doneAt && r.key === key)
+      .map((r) => r.dueDay)
+      .sort();
+    return due[0] ?? null;
+  }
+
+  /** Detached copy with derived fields filled in. */
+  const out = (t: Task): Task => ({ ...structuredClone(t), reviewDue: reviewDue(t) });
+
+  function reviewView(r: MockReview): Review {
+    const same = state.tasks.filter((t) => subjectKey(t) === r.key).sort(oldestFirst);
+    const done = same.filter((t) => t.status === 'done');
+    const noted = same.filter((t) => t.note);
+    return {
+      id: r.id,
+      kind: r.kind,
+      ...structuredClone(r.fields),
+      dueDay: r.dueDay,
+      doneAt: r.doneAt,
+      createdFromTaskId: r.createdFromTaskId,
+      lastDay: done.length ? done[done.length - 1].day : null,
+      doneCount: done.length,
+      lastNote: noted.length ? noted[noted.length - 1].note : '',
+    };
+  }
+
+  function openReview(id: number): MockReview {
+    const review = state.reviews.find((r) => r.id === id && !r.doneAt);
+    if (!review) throw new Error('review not found');
+    return review;
+  }
+
+  /** Finishing a subject on or after its due day settles the open review. */
+  function settle(t: Task) {
+    if (t.status !== 'done') return;
+    const key = subjectKey(t);
+    for (const r of state.reviews) {
+      if (!r.doneAt && r.key === key && t.day >= r.dueDay) r.doneAt = now().toISOString();
+    }
+  }
+
   function find(id: number): Task {
     const task = state.tasks.find((t) => t.id === id);
     if (!task) throw new Error('task not found');
@@ -114,7 +187,7 @@ export function createMockRepository(
     const task = find(id);
     change(task);
     save();
-    return structuredClone(task);
+    return out(task);
   }
 
   return {
@@ -123,11 +196,10 @@ export function createMockRepository(
     tasks: {
       async list(day) {
         assertDay(day);
-        return structuredClone(
-          state.tasks
-            .filter((t) => t.day === day)
-            .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id),
-        );
+        return state.tasks
+          .filter((t) => t.day === day)
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+          .map(out);
       },
 
       async add(input) {
@@ -145,6 +217,9 @@ export function createMockRepository(
             if (t.frontendId !== fields.frontendId) continue;
             t.title = fields.title;
             t.difficulty = fields.difficulty ?? t.difficulty;
+          }
+          for (const r of state.reviews) {
+            if (r.key === key) r.fields = { ...r.fields, title: fields.title };
           }
         }
 
@@ -164,10 +239,12 @@ export function createMockRepository(
           independent: input.independent ?? null,
           note: input.note?.trim() ?? '',
           carriedFrom: null,
+          reviewDue: null,
         };
         state.tasks.push(task);
+        settle(task);
         save();
-        return structuredClone(task);
+        return out(task);
       },
 
       async update(id, edit) {
@@ -186,6 +263,7 @@ export function createMockRepository(
         return mutate(id, (t) => {
           t.status = status;
           t.completedAt = status === 'done' ? now().toISOString() : null;
+          settle(t);
         });
       },
 
@@ -264,25 +342,88 @@ export function createMockRepository(
         if (!q) return [];
         const needle = q.toLowerCase();
         const has = (s: string | null) => !!s && s.toLowerCase().includes(needle);
-        return structuredClone(
-          state.tasks
-            .filter(
-              (t) =>
-                (t.frontendId != null && sameId(t.frontendId, q)) ||
-                has(t.title) ||
-                has(t.category) ||
-                has(t.subject) ||
-                has(t.point) ||
-                has(t.note),
-            )
-            .sort(newestFirst)
-            .slice(0, SEARCH_LIMIT),
-        );
+        return state.tasks
+          .filter(
+            (t) =>
+              (t.frontendId != null && sameId(t.frontendId, q)) ||
+              has(t.title) ||
+              has(t.category) ||
+              has(t.subject) ||
+              has(t.point) ||
+              has(t.note),
+          )
+          .sort(newestFirst)
+          .slice(0, SEARCH_LIMIT)
+          .map(out);
       },
 
       async related(taskId) {
         const key = subjectKey(find(taskId));
-        return structuredClone(state.tasks.filter((t) => subjectKey(t) === key).sort(oldestFirst));
+        return state.tasks
+          .filter((t) => subjectKey(t) === key)
+          .sort(oldestFirst)
+          .map(out);
+      },
+    },
+
+    reviews: {
+      async list() {
+        return state.reviews
+          .filter((r) => !r.doneAt)
+          .sort((a, b) => a.dueDay.localeCompare(b.dueDay) || a.id - b.id)
+          .map(reviewView);
+      },
+
+      async schedule(taskId, dueDay) {
+        assertDay(dueDay);
+        const task = find(taskId);
+        const key = subjectKey(task);
+        let review = state.reviews.find((r) => !r.doneAt && r.key === key);
+        if (review) {
+          review.dueDay = dueDay;
+        } else {
+          review = {
+            id: state.nextReviewId++,
+            kind: task.kind,
+            key,
+            fields: pickFields(task),
+            dueDay,
+            doneAt: null,
+            createdFromTaskId: task.id,
+          };
+          state.reviews.push(review);
+        }
+        save();
+        return reviewView(review);
+      },
+
+      async reschedule(id, dueDay) {
+        assertDay(dueDay);
+        const review = openReview(id);
+        review.dueDay = dueDay;
+        save();
+        return reviewView(review);
+      },
+
+      async complete(id, nextDue) {
+        if (nextDue != null) assertDay(nextDue);
+        const review = openReview(id);
+        review.doneAt = now().toISOString();
+        if (nextDue != null) {
+          state.reviews.push({
+            ...structuredClone(review),
+            id: state.nextReviewId++,
+            dueDay: nextDue,
+            doneAt: null,
+          });
+        }
+        save();
+      },
+
+      async remove(id) {
+        if (!state.reviews.some((r) => r.id === id)) throw new Error('review not found');
+        state.reviews = state.reviews.filter((r) => r.id !== id);
+        save();
       },
     },
   };

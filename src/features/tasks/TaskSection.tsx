@@ -39,6 +39,7 @@ export function TaskSection({ title, kind, day, tasks, actions, inputRef }: Prop
               onToggle={() => actions.toggle(t)}
               onUpdate={(edit) => actions.update(t.id, edit)}
               onRemove={() => actions.remove(t.id)}
+              onSchedule={(days) => void actions.scheduleReview(t, days)}
             />
           ))}
         </ul>

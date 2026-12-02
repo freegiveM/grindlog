@@ -10,6 +10,7 @@ use crate::services::{
     self,
     catalog::{self, CatalogProblem},
     history::{self, DaySummary},
+    reviews::{self, ReviewView},
     tasks::{self, NewTask, Status, TaskEdit, TaskView},
 };
 
@@ -97,4 +98,31 @@ pub fn history_search(db: State<Db>, query: String) -> AppResult<Vec<TaskView>> 
 #[tauri::command]
 pub fn history_related(db: State<Db>, task_id: i64) -> AppResult<Vec<TaskView>> {
     db.with(|c| history::related(c, task_id))
+}
+
+// ---- reviews ----
+
+#[tauri::command]
+pub fn list_reviews(db: State<Db>) -> AppResult<Vec<ReviewView>> {
+    db.with(|c| reviews::list(c))
+}
+
+#[tauri::command]
+pub fn schedule_review(db: State<Db>, task_id: i64, due_day: String) -> AppResult<ReviewView> {
+    db.with(|c| reviews::schedule(c, task_id, &due_day))
+}
+
+#[tauri::command]
+pub fn reschedule_review(db: State<Db>, id: i64, due_day: String) -> AppResult<ReviewView> {
+    db.with(|c| reviews::reschedule(c, id, &due_day))
+}
+
+#[tauri::command]
+pub fn complete_review(db: State<Db>, id: i64, next_due: Option<String>) -> AppResult<()> {
+    db.with(|c| reviews::complete(c, id, next_due.as_deref()))
+}
+
+#[tauri::command]
+pub fn delete_review(db: State<Db>, id: i64) -> AppResult<()> {
+    db.with(|c| reviews::remove(c, id))
 }

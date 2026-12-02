@@ -140,13 +140,18 @@ pub struct TaskView {
     pub note: String,
     /// Original day of a task that was carried over.
     pub carried_from: Option<String>,
+    /// Due day of the open review of this problem / topic.
+    pub review_due: Option<String>,
 }
 
 pub(crate) const SELECT_VIEW: &str = "
     SELECT t.id, t.day, t.kind, t.mode, t.status, t.source, t.sort_order, t.completed_at,
            p.frontend_id, p.title, p.difficulty, tp.category, tp.subject, tp.point,
            COALESCE(a.attempt_no, 1), a.duration_min, a.independent, COALESCE(a.note, ''),
-           t.carried_from
+           t.carried_from,
+           (SELECT MIN(r.due_day) FROM reviews r
+             WHERE r.done_at IS NULL
+               AND r.problem_id IS t.problem_id AND r.topic_id IS t.topic_id)
     FROM tasks t
     LEFT JOIN problems p ON p.id = t.problem_id
     LEFT JOIN topics tp ON tp.id = t.topic_id
@@ -174,6 +179,7 @@ pub(crate) fn to_view(r: &Row) -> rusqlite::Result<TaskView> {
         independent: r.get(16)?,
         note: r.get(17)?,
         carried_from: r.get(18)?,
+        review_due: r.get(19)?,
     })
 }
 
@@ -340,6 +346,9 @@ pub fn add(conn: &mut Connection, input: NewTask) -> AppResult<TaskView> {
             now
         ],
     )?;
+    if input.done {
+        super::reviews::settle(&tx, id)?;
+    }
     tx.commit()?;
     get(conn, id)
 }
@@ -375,6 +384,9 @@ pub fn set_status(conn: &Connection, id: i64, status: Status) -> AppResult<TaskV
     )?;
     if changed == 0 {
         return Err(AppError::NotFound("task"));
+    }
+    if matches!(status, Status::Done) {
+        super::reviews::settle(conn, id)?;
     }
     get(conn, id)
 }

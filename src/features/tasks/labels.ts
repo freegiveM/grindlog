@@ -1,5 +1,5 @@
 import type { Option } from '../../components/Segmented';
-import type { Difficulty, Mode, Task } from '../../repository';
+import type { Difficulty, Mode, Review, Task } from '../../repository';
 
 export const MODE_OPTIONS: readonly Option<Mode>[] = [
   { value: 'learn', label: '新学' },
@@ -37,7 +37,7 @@ export interface Chip {
 }
 
 /** `2026-12-01` → `12/01`. */
-const shortDay = (day: string) => day.slice(5).replace('-', '/');
+export const shortDay = (day: string) => day.slice(5).replace('-', '/');
 
 /** Plain-text name of a task, e.g. for headings. */
 export function taskName(t: Task): string {
@@ -60,5 +60,15 @@ export function taskChips(t: Task): Chip[] {
   if (t.independent != null) chips.push({ label: t.independent ? '独立完成' : '看了题解' });
   if (t.source === 'backfill') chips.push({ label: '补记' });
   if (t.carriedFrom) chips.push({ label: `顺延自 ${shortDay(t.carriedFrom)}` });
+  if (t.reviewDue) chips.push({ label: `待复习 ${shortDay(t.reviewDue)}`, tone: 'accent' });
+  return chips;
+}
+
+/** Tags shown on a review queue item. */
+export function reviewChips(r: Review): Chip[] {
+  const chips: Chip[] = [];
+  if (r.difficulty) chips.push({ label: DIFFICULTY_LABEL[r.difficulty], tone: r.difficulty });
+  chips.push({ label: r.doneCount ? `已完成 ${r.doneCount} 次` : '尚未完成' });
+  if (r.lastDay) chips.push({ label: `上次 ${shortDay(r.lastDay)}` });
   return chips;
 }

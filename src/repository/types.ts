@@ -27,6 +27,8 @@ export interface Task {
   note: string;
   /** Original day of a task that was carried over. */
   carriedFrom: string | null;
+  /** Due day of the open review of this problem / topic. */
+  reviewDue: string | null;
 }
 
 export type Subject =
@@ -66,6 +68,26 @@ export interface DaySummary {
   backfill: boolean;
 }
 
+/** A problem / topic queued for review on `dueDay`. */
+export interface Review {
+  id: number;
+  kind: Kind;
+  frontendId: string | null;
+  title: string | null;
+  difficulty: Difficulty | null;
+  category: string | null;
+  subject: string | null;
+  point: string | null;
+  dueDay: string;
+  doneAt: string | null;
+  createdFromTaskId: number | null;
+  /** Latest day the subject was completed. */
+  lastDay: string | null;
+  doneCount: number;
+  /** Most recent non-empty note on the subject. */
+  lastNote: string;
+}
+
 export interface TaskRepository {
   list(day: string): Promise<Task[]>;
   add(input: NewTask): Promise<Task>;
@@ -91,10 +113,22 @@ export interface HistoryRepository {
   related(taskId: number): Promise<Task[]>;
 }
 
-/** Split by domain; new domains (reviews, insights…) are added as fields. */
+export interface ReviewRepository {
+  /** Open reviews, earliest due first. */
+  list(): Promise<Review[]>;
+  /** Queues the task's subject for `dueDay`, moving an existing open review. */
+  schedule(taskId: number, dueDay: string): Promise<Review>;
+  reschedule(id: number, dueDay: string): Promise<Review>;
+  /** Closes a review; `nextDue` queues the next round. */
+  complete(id: number, nextDue: string | null): Promise<void>;
+  remove(id: number): Promise<void>;
+}
+
+/** Split by domain; new domains (insights…) are added as fields. */
 export interface Repository {
   today(): Promise<string>;
   tasks: TaskRepository;
   catalog: CatalogRepository;
   history: HistoryRepository;
+  reviews: ReviewRepository;
 }

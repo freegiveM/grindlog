@@ -32,6 +32,11 @@ pub fn run() {
             commands::history_month,
             commands::history_search,
             commands::history_related,
+            commands::list_reviews,
+            commands::schedule_review,
+            commands::reschedule_review,
+            commands::complete_review,
+            commands::delete_review,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

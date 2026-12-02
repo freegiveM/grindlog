@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { logicalDay } from '../../lib/date';
+import { addDays, logicalDay } from '../../lib/date';
 import { repo, type NewTask, type Task, type TaskEdit } from '../../repository';
 
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -69,10 +69,27 @@ export function useDayTasks(day: string | null) {
         () => repo.tasks.remove(id),
         () => setTasks((ts) => ts.filter((t) => t.id !== id)),
       ),
+    /** Queues the task's subject for review `days` after today. */
+    scheduleReview: (task: Task, days: number) =>
+      run(
+        async () => {
+          const due = addDays(await repo.today(), days);
+          await repo.reviews.schedule(task.id, due);
+          return due;
+        },
+        (due) =>
+          setTasks((ts) =>
+            ts.map((t) => (subjectOf(t) === subjectOf(task) ? { ...t, reviewDue: due } : t)),
+          ),
+      ),
   };
 }
 
+/** Tasks of the same problem / topic share one review. */
+const subjectOf = (t: Task) =>
+  t.kind === 'lc' ? `lc:${t.frontendId}` : `bagu:${t.category}|${t.subject}|${t.point}`;
+
 export type TaskActions = Pick<
   ReturnType<typeof useDayTasks>,
-  'add' | 'update' | 'toggle' | 'remove'
+  'add' | 'update' | 'toggle' | 'remove' | 'scheduleReview'
 >;

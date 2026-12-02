@@ -1,0 +1,107 @@
+/* Review page: due badges, grouped queue, next-round picker. */
+
+.review-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.review {
+  display: grid;
+  grid-template-columns: 68px 1fr auto;
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-m);
+  transition: background 0.15s var(--ease);
+}
+
+.review:hover {
+  background: var(--bg);
+}
+
+.due {
+  margin-top: 1px;
+  padding: 1px 0;
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.due.overdue {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.due.today {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.review .task-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.review-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.review-next {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2 / -1;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.review-next > span {
+  margin-right: var(--space-1);
+}
+
+.review-next .btn {
+  height: 26px;
+  padding: 0 var(--space-2);
+  font-size: 12px;
+}
+
+.review-next .btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.review-empty {
+  padding: var(--space-7) var(--space-5);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-l);
+  color: var(--text-3);
+  font-size: 13px;
+  text-align: center;
+}
+
+.review-empty strong {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--text-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.review-empty svg {
+  vertical-align: -2px;
+}
+
+.toast.notice {
+  background: var(--accent);
+  color: var(--accent-text);
+}

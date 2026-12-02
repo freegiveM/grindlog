@@ -71,3 +71,36 @@
   color: var(--medium);
   font-variant-numeric: tabular-nums;
 }
+
+/* Review interval picker inside a task row. */
+
+.review-pick {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.review-pick-label {
+  margin-right: 2px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.review-pick button:not(.icon-btn) {
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-pick button:not(.icon-btn):hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.task-actions:has(.review-pick) {
+  opacity: 1;
+}

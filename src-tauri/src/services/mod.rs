@@ -3,6 +3,7 @@
 
 pub mod catalog;
 pub mod history;
+pub mod reviews;
 pub mod tasks;
 
 use rusqlite::Connection;
