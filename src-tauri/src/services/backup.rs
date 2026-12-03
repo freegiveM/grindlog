@@ -124,7 +124,7 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(version, "1");
+        assert_eq!(version, crate::db::migrations::SCHEMA_VERSION.to_string());
         drop(copy);
         fs::remove_dir_all(&dir).unwrap();
     }

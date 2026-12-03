@@ -284,10 +284,15 @@ pub fn run(
                 .ok_or("missing `day` in payload")?;
             sweep(conn, day, now).map_err(|e| e.to_string())
         }
-        // `topic_stats` is computed in a later M5 step; for now a refresh
-        // only lets the worker notify the frontend.
-        REFRESH_STATS => Ok(()),
-        super::patterns::CLASSIFY_PROBLEM => super::patterns::run(conn, &job.payload, llm, now),
+        REFRESH_STATS => super::insights::refresh(conn, now)
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
+        super::patterns::CLASSIFY_PROBLEM => {
+            super::patterns::run(conn, &job.payload, llm, now)?;
+            stats_dirty(conn, now)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        }
         other => Err(format!("no handler for job kind `{other}`")),
     }
 }
