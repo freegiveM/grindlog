@@ -45,6 +45,21 @@ const COLLOQUIAL_TAILS: &[&str] = &[
     "是啥",
     "有哪些",
 ];
+/// Question words ignored when checking that a model-proposed name kept the
+/// meaning of the input.
+const FILLER_WORDS: &[&str] = &[
+    "是怎么",
+    "怎么",
+    "为什么",
+    "为啥",
+    "如何",
+    "是什么",
+    "是啥",
+    "有哪些",
+    "的",
+];
+/// Separators that make a topic name an enumeration of several points.
+const LIST_SEPARATORS: &[char] = &['、', '/', '与', '和', '及', ',', '，'];
 
 // ---------- Dictionary ----------
 
@@ -334,7 +349,11 @@ fn core_terms_kept(input: &str, name: &str) -> bool {
         return false;
     }
     let (mut total, mut kept) = (0u32, 0u32);
-    let chars: Vec<char> = input.chars().collect();
+    let mut stripped = input.to_string();
+    for w in FILLER_WORDS {
+        stripped = stripped.replace(w, " ");
+    }
+    let chars: Vec<char> = stripped.chars().collect();
     for run in chars.split(|c| !is_cjk(*c)).filter(|r| !r.is_empty()) {
         if run.len() == 1 {
             total += 1;
@@ -433,12 +452,27 @@ enum Judged {
 }
 
 /// Program-side checks; the model's own judgement is never trusted alone.
+/// True when `topic` enumerates several points and `input` names only some of
+/// them: a single point must not be folded into a wider list topic.
+fn narrows_list(topic: &str, input: &str) -> bool {
+    let have = compact(input);
+    let parts: Vec<String> = topic
+        .split(|c: char| LIST_SEPARATORS.contains(&c))
+        .map(compact)
+        .filter(|p| !p.is_empty())
+        .collect();
+    parts.len() >= 2 && !parts.iter().all(|p| have.contains(p.as_str()))
+}
+
 fn judge(v: &Verdict, candidates: &[Candidate], input: &str) -> Judged {
     if v.confidence < MIN_CONFIDENCE {
         return Judged::Reject;
     }
     if let Some(id) = v.reuse {
-        return if candidates.iter().any(|c| c.id == id) {
+        return if candidates
+            .iter()
+            .any(|c| c.id == id && !narrows_list(&c.name, input))
+        {
             Judged::Reuse(id)
         } else {
             Judged::Reject
@@ -453,10 +487,9 @@ fn judge(v: &Verdict, candidates: &[Candidate], input: &str) -> Judged {
     {
         return Judged::Reject;
     }
-    if let Some(c) = candidates
-        .iter()
-        .find(|c| similarity(&c.name, name) >= FORCE_REUSE_SIMILARITY)
-    {
+    if let Some(c) = candidates.iter().find(|c| {
+        similarity(&c.name, name) >= FORCE_REUSE_SIMILARITY && !narrows_list(&c.name, input)
+    }) {
         return Judged::Reuse(c.id);
     }
     Judged::Create(name.to_string())
@@ -1037,6 +1070,25 @@ mod tests {
         assert_eq!(
             judge(&v(None, "TCP 三次握手", 0.85), &[], "三次握手为啥不是两次"),
             Judged::Create("TCP 三次握手".into())
+        );
+        // Filler words do not count against the kept-meaning check.
+        assert_eq!(
+            judge(&v(None, "MVCC 实现原理", 0.9), &[], "mvcc 怎么实现的"),
+            Judged::Create("MVCC 实现原理".into())
+        );
+        // A single point is not folded into an enumerating topic.
+        let list = vec![Candidate {
+            id: 9,
+            name: "缓存穿透、击穿与雪崩".into(),
+            score: 0.4,
+        }];
+        assert_eq!(
+            judge(&v(Some(9), "", 0.9), &list, "缓存雪崩"),
+            Judged::Reject
+        );
+        assert_eq!(
+            judge(&v(Some(9), "", 0.9), &list, "缓存穿透 击穿 雪崩"),
+            Judged::Reuse(9)
         );
         assert!(parse_verdict(&json!({"action": "rename"})).is_err());
         assert!(parse_verdict(&json!({"action": "reuse"})).is_err());

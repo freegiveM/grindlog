@@ -21,7 +21,7 @@ pub const MAX_CALLS_PER_DAY: &str = "GRINDLOG_LLM_MAX_CALLS_PER_DAY";
 
 /// Defaults mirror `.env.example`.
 pub const DEFAULT_BASE_URL: &str = "https://api.deepseek.com";
-pub const DEFAULT_MODEL: &str = "deepseek-v4.1-flash";
+pub const DEFAULT_MODEL: &str = "deepseek-flash";
 pub const DEFAULT_TIMEOUT_SECS: u64 = 20;
 pub const DEFAULT_MAX_CALLS_PER_DAY: u32 = 200;
 const MAX_TIMEOUT_SECS: u64 = 120;
