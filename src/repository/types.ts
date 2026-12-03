@@ -163,6 +163,8 @@ export interface Settings {
   reminderEnabled: boolean;
   /** `HH:MM`, local time. */
   reminderTime: string;
+  /** Half-life of the galaxy frequency score, in days. */
+  halfLifeDays: number;
 }
 
 export type SettingsPatch = Partial<Omit<Settings, 'lastBackupAt'>>;
@@ -249,6 +251,38 @@ export interface StatsRepository {
   year(year: number): Promise<DaySummary[]>;
 }
 
+export type GalaxyDim = 'bagu_subject' | 'bagu_point' | 'lc_pattern';
+
+/** One star: a bagu subject / point or a LeetCode pattern. */
+export interface GalaxyNode {
+  key: string;
+  label: string;
+  /** Colour group: bagu category or pattern family. */
+  group: string;
+  /** Time-decayed frequency score. */
+  score: number;
+  count: number;
+  lastDay: string | null;
+}
+
+export interface GalaxyDetail {
+  count: number;
+  learnCount: number;
+  reviewCount: number;
+  firstDay: string | null;
+  lastDay: string | null;
+  /** Earliest open review of the problems / topics behind the star. */
+  nextReview: string | null;
+  /** Newest first. */
+  recent: Task[];
+}
+
+export interface GalaxyRepository {
+  /** Largest score first; windowDays is 30, 90 or null for all time. */
+  nodes(dim: GalaxyDim, windowDays: number | null): Promise<GalaxyNode[]>;
+  detail(dim: GalaxyDim, key: string): Promise<GalaxyDetail>;
+}
+
 export interface SettingsRepository {
   get(): Promise<Settings>;
   /** Validates every field first; nothing is saved if one is invalid. */
@@ -285,4 +319,5 @@ export interface Repository {
   settings: SettingsRepository;
   data: DataRepository;
   stats: StatsRepository;
+  galaxy: GalaxyRepository;
 }

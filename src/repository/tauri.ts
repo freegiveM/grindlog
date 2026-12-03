@@ -30,6 +30,10 @@ export function createTauriRepository(): Repository {
       create: (input) => invoke('import_problem_list', { input }),
       remove: (id) => invoke('delete_problem_list', { id }),
     },
+    galaxy: {
+      nodes: (dim, windowDays) => invoke('galaxy_nodes', { dim, windowDays }),
+      detail: (dim, key) => invoke('galaxy_detail', { dim, key }),
+    },
     stats: {
       overview: () => invoke('stats_overview'),
       year: (year) => invoke('stats_year', { year }),

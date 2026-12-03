@@ -31,6 +31,7 @@ const EDITABLE = [
   'theme',
   'reminderEnabled',
   'reminderTime',
+  'halfLifeDays',
 ] as const;
 const THEME_OPTIONS: readonly Option<Theme>[] = [
   { value: 'system', label: '跟随系统' },
@@ -315,6 +316,20 @@ export function SettingsPage() {
           <span>
             {llm ? LLM_STATE[llm.state] : '不可用'}
             {llm?.state === 'ready' && ` · 今日 ${llm.callsToday}/${llm.maxCallsPerDay} 次`}
+          </span>
+        </Row>
+        <Row label="频率半衰期" hint="星图大小按时间衰减：多少天前的记录只算一半分量">
+          <span className="keep">
+            <input
+              type="number"
+              className="field w-num"
+              min={1}
+              max={3650}
+              aria-label="频率半衰期天数"
+              value={draft.halfLifeDays}
+              onChange={(e) => set('halfLifeDays', Math.round(Number(e.target.value)) || 0)}
+            />
+            天
           </span>
         </Row>
       </section>
