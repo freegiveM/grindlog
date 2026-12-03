@@ -4,6 +4,7 @@ mod db;
 mod desktop;
 mod error;
 mod services;
+mod worker;
 
 use std::sync::Mutex;
 use std::sync::mpsc;
@@ -35,6 +36,7 @@ pub fn run() {
             if let Err(e) = services::backup::daily(&conn, &backup_dir) {
                 eprintln!("grindlog: daily backup failed: {e}");
             }
+            let worker_db = db_file.clone();
             app.manage(commands::Db(Mutex::new(conn)));
             app.manage(commands::AppPaths {
                 db_file,
@@ -48,6 +50,9 @@ pub fn run() {
             let (wake_tx, wake_rx) = mpsc::channel();
             app.manage(desktop::ReminderWake(wake_tx));
             desktop::spawn_reminder(app.handle().clone(), wake_rx);
+            let (jobs_tx, jobs_rx) = mpsc::channel();
+            app.manage(worker::JobsWake(jobs_tx));
+            worker::spawn(app.handle().clone(), worker_db, jobs_rx);
             Ok(())
         })
         .on_window_event(desktop::on_window_event)

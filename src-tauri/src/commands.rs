@@ -16,6 +16,7 @@ use crate::services::{
     catalog::{self, CatalogProblem},
     export,
     history::{self, DaySummary},
+    jobs,
     lists::{self, ListItem, ListSummary, NewList},
     reviews::{self, ReviewView},
     settings::{self, Settings, SettingsPatch},
@@ -23,6 +24,7 @@ use crate::services::{
     tasks::{self, NewTask, Status, TaskEdit, TaskView},
     transfer::{self, ImportSummary},
 };
+use crate::worker::JobsWake;
 
 pub struct Db(pub Mutex<Connection>);
 
@@ -53,24 +55,66 @@ pub fn list_tasks(db: State<Db>, day: String) -> AppResult<Vec<TaskView>> {
     db.with(|c| tasks::list(c, &day))
 }
 
-#[tauri::command]
-pub fn add_task(db: State<Db>, input: NewTask) -> AppResult<TaskView> {
-    db.with(|c| tasks::add(c, input))
+/// Queue a statistics refresh after a task write has committed. Background
+/// work must never fail a save, so errors are only logged.
+fn stats_dirty(conn: &Connection) {
+    if let Err(e) = jobs::stats_dirty(conn, chrono::Utc::now()) {
+        eprintln!("grindlog: enqueue refresh_stats: {e}");
+    }
 }
 
 #[tauri::command]
-pub fn update_task(db: State<Db>, id: i64, edit: TaskEdit) -> AppResult<TaskView> {
-    db.with(|c| tasks::update(c, id, edit))
+pub fn add_task(db: State<Db>, wake: State<JobsWake>, input: NewTask) -> AppResult<TaskView> {
+    let view = db.with(|c| {
+        let view = tasks::add(c, input)?;
+        stats_dirty(c);
+        Ok(view)
+    })?;
+    wake.poke();
+    Ok(view)
 }
 
 #[tauri::command]
-pub fn set_task_status(db: State<Db>, id: i64, status: Status) -> AppResult<TaskView> {
-    db.with(|c| tasks::set_status(c, id, status))
+pub fn update_task(
+    db: State<Db>,
+    wake: State<JobsWake>,
+    id: i64,
+    edit: TaskEdit,
+) -> AppResult<TaskView> {
+    let view = db.with(|c| {
+        let view = tasks::update(c, id, edit)?;
+        stats_dirty(c);
+        Ok(view)
+    })?;
+    wake.poke();
+    Ok(view)
 }
 
 #[tauri::command]
-pub fn delete_task(db: State<Db>, id: i64) -> AppResult<()> {
-    db.with(|c| tasks::remove(c, id))
+pub fn set_task_status(
+    db: State<Db>,
+    wake: State<JobsWake>,
+    id: i64,
+    status: Status,
+) -> AppResult<TaskView> {
+    let view = db.with(|c| {
+        let view = tasks::set_status(c, id, status)?;
+        stats_dirty(c);
+        Ok(view)
+    })?;
+    wake.poke();
+    Ok(view)
+}
+
+#[tauri::command]
+pub fn delete_task(db: State<Db>, wake: State<JobsWake>, id: i64) -> AppResult<()> {
+    db.with(|c| {
+        tasks::remove(c, id)?;
+        stats_dirty(c);
+        Ok(())
+    })?;
+    wake.poke();
+    Ok(())
 }
 
 #[tauri::command]

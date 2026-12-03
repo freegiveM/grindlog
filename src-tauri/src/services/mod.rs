@@ -5,6 +5,7 @@ pub mod backup;
 pub mod catalog;
 pub mod export;
 pub mod history;
+pub mod jobs;
 pub mod lists;
 pub mod reminder;
 pub mod reviews;
