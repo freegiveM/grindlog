@@ -626,6 +626,9 @@ export function createMockRepository(
         return null;
       },
 
+      async llmStatus() {
+        return null;
+      },
       async testReminder() {
         throw new Error(DESKTOP_ONLY);
       },

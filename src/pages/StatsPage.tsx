@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { BarList } from '../features/stats/BarList';
 import { weekOf } from '../features/stats/week';
 import { YearHeatmap } from '../features/stats/YearHeatmap';
-import { inTauri } from '../lib/desktop';
+import { inTauri, onInsightsUpdated } from '../lib/desktop';
 import { errorMessage, useToday } from '../features/tasks/useTasks';
 import { repo, type Count, type DaySummary, type StatsOverview } from '../repository';
 import '../styles/stats.css';
@@ -82,6 +82,10 @@ function Stats({ today }: { today: string }) {
   const [days, setDays] = useState<DaySummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Bumped when the background worker finishes jobs; reloads data silently.
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => onInsightsUpdated(() => setVersion((v) => v + 1)), []);
 
   async function exportWeek() {
     const { start, end } = weekOf(today);
@@ -107,7 +111,7 @@ function Stats({ today }: { today: string }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [version]);
 
   useEffect(() => {
     let alive = true;
@@ -118,7 +122,7 @@ function Stats({ today }: { today: string }) {
     return () => {
       alive = false;
     };
-  }, [year]);
+  }, [year, version]);
 
   if (!overview) return null;
 

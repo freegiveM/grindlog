@@ -7,7 +7,17 @@ use super::{get_meta, set_meta};
 use crate::error::{AppError, AppResult};
 
 /// Append new migrations here; never edit an applied one.
-const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("../../migrations/0001_init.sql"))];
+const MIGRATIONS: &[(i64, &str)] = &[
+    (1, include_str!("../../migrations/0001_init.sql")),
+    (
+        2,
+        include_str!("../../migrations/0002_half_life_default.sql"),
+    ),
+    (
+        3,
+        include_str!("../../migrations/0003_normalize_log_undo.sql"),
+    ),
+];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
 

@@ -6,6 +6,18 @@ export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in
 /** Mirrors `QUICK_ENTRY_EVENT` in `src-tauri/src/desktop.rs`. */
 const QUICK_ENTRY_EVENT = 'grindlog://quick-entry';
 
+/** Mirrors `INSIGHTS_UPDATED_EVENT` in `src-tauri/src/worker.rs`. */
+const INSIGHTS_UPDATED_EVENT = 'insights://updated';
+
+/** Fires after the background worker finished jobs; refresh derived views silently. */
+export function onInsightsUpdated(handler: () => void): () => void {
+  if (!inTauri) return () => {};
+  const unlisten = listen(INSIGHTS_UPDATED_EVENT, handler);
+  return () => {
+    void unlisten.then((stop) => stop());
+  };
+}
+
 /** Fires when the tray menu or the global shortcut asks for quick entry. */
 export function onQuickEntry(handler: () => void): () => void {
   if (!inTauri) return () => {};

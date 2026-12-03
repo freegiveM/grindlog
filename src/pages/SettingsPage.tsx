@@ -11,6 +11,8 @@ import {
   repo,
   type AppInfo,
   type BackupInfo,
+  type LlmState,
+  type LlmStatus,
   type Settings,
   type SettingsPatch,
   type Theme,
@@ -35,6 +37,24 @@ const THEME_OPTIONS: readonly Option<Theme>[] = [
   { value: 'light', label: '浅色' },
   { value: 'dark', label: '深色' },
 ];
+
+const LLM_STATE: Record<LlmState, string> = {
+  disabled: '已关闭',
+  unconfigured: '未配置',
+  ready: '已启用',
+};
+
+function llmHint(s: LlmStatus | null): ReactNode {
+  if (!s) return '浏览器预览：不调用 LLM，只用本地规则';
+  if (s.state === 'disabled') return 'GRINDLOG_LLM_ENABLED=false：完全不联网，只用本地规则';
+  if (s.state === 'unconfigured')
+    return '在 .env 中填写 GRINDLOG_LLM_API_KEY 后重启生效；未配置时只用本地规则';
+  return (
+    <span className="mono">
+      {s.model} · {s.baseUrl}
+    </span>
+  );
+}
 
 function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -68,6 +88,18 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [llm, setLlm] = useState<LlmStatus | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    repo.settings.llmStatus().then(
+      (s) => alive && setLlm(s),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -274,6 +306,16 @@ export function SettingsPage() {
           >
             测试
           </button>
+        </Row>
+      </section>
+
+      <section className="section setting-group" aria-label="整理">
+        <h2>整理</h2>
+        <Row label="LLM 整理" hint={llmHint(llm)}>
+          <span>
+            {llm ? LLM_STATE[llm.state] : '不可用'}
+            {llm?.state === 'ready' && ` · 今日 ${llm.callsToday}/${llm.maxCallsPerDay} 次`}
+          </span>
         </Row>
       </section>
 

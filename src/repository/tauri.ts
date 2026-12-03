@@ -39,6 +39,7 @@ export function createTauriRepository(): Repository {
       update: (patch) => invoke('update_settings', { patch }),
       info: () => invoke('app_info'),
       testReminder: () => invoke('test_reminder'),
+      llmStatus: () => invoke('llm_status'),
     },
     data: {
       backups: () => invoke('list_backups'),

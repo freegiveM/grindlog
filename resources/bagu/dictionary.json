@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "terms": [
+    "HashMap", "ConcurrentHashMap", "HashSet", "TreeMap", "LinkedHashMap", "Hashtable",
+    "ArrayList", "LinkedList", "String", "StringBuilder", "StringBuffer", "Object",
+    "equals", "hashCode", "final", "static", "synchronized", "volatile", "ThreadLocal",
+    "ReentrantLock", "AQS", "CAS", "ABA", "CountDownLatch", "CyclicBarrier", "Semaphore",
+    "JVM", "JMM", "JDK", "JRE", "JIT", "GC", "CMS", "G1", "ZGC", "OOM",
+    "MySQL", "InnoDB", "MyISAM", "MVCC", "ACID", "SQL", "B+", "binlog", "redo", "undo",
+    "Redis", "RDB", "AOF", "Lua", "Cluster", "Sentinel", "setnx", "zset",
+    "TCP", "UDP", "IP", "HTTP", "HTTPS", "TLS", "SSL", "DNS", "ARP", "CDN", "URL",
+    "SYN", "ACK", "FIN", "TIME_WAIT", "MSS", "MTU", "QUIC", "RPC", "Cookie", "Session", "JWT",
+    "OS", "CPU", "IO", "NIO", "BIO", "AIO", "select", "poll", "epoll", "mmap", "Linux",
+    "Spring", "IoC", "DI", "AOP", "Bean", "MVC", "MyBatis", "Netty", "Nginx", "Docker",
+    "MQ", "Kafka", "RocketMQ", "RabbitMQ", "ZooKeeper", "Raft", "Paxos", "CAP", "BASE",
+    "TCC", "2PC", "Seata", "Dubbo", "LRU", "LFU", "QPS", "TPS", "XSS", "CSRF"
+  ],
+  "categories": [
+    {
+      "name": "网络",
+      "aliases": ["计网", "计算机网络", "图解网络", "network"],
+      "subjects": [
+        { "name": "TCP 三次握手", "aliases": ["三次握手", "tcp握手", "握手"] },
+        { "name": "TCP 四次挥手", "aliases": ["四次挥手", "挥手"] },
+        { "name": "TCP 与 UDP 区别", "aliases": ["tcp udp区别", "tcp和udp", "tcp与udp", "tcp vs udp"] },
+        { "name": "TCP 拥塞控制", "aliases": ["拥塞控制"] },
+        { "name": "TCP 流量控制", "aliases": ["流量控制", "tcp滑动窗口"] },
+        { "name": "TCP 重传机制", "aliases": ["重传", "超时重传", "快速重传"] },
+        { "name": "TIME_WAIT", "aliases": ["time wait", "timewait"] },
+        { "name": "HTTP 与 HTTPS 区别", "aliases": ["http和https", "http https区别", "http vs https"] },
+        { "name": "HTTPS 握手", "aliases": ["https握手", "tls握手", "ssl握手"] },
+        { "name": "HTTP/1.1、HTTP/2 与 HTTP/3", "aliases": ["http版本", "http2", "http3"] },
+        { "name": "HTTP 状态码", "aliases": ["状态码"] },
+        { "name": "输入 URL 到页面展示", "aliases": ["输入url", "url到页面", "浏览器输入url"] },
+        { "name": "DNS 解析", "aliases": ["dns", "域名解析"] },
+        { "name": "Cookie 与 Session", "aliases": ["cookie session", "cookie和session"] }
+      ]
+    },
+    {
+      "name": "OS",
+      "aliases": ["操作系统", "系统", "图解系统"],
+      "subjects": [
+        { "name": "进程与线程", "aliases": ["进程和线程", "进程线程区别", "进程 线程"] },
+        { "name": "进程调度算法", "aliases": ["调度算法"] },
+        { "name": "进程间通信", "aliases": ["ipc", "进程通信"] },
+        { "name": "死锁", "aliases": ["死锁条件"] },
+        { "name": "虚拟内存", "aliases": [] },
+        { "name": "内存分页与分段", "aliases": ["分页分段", "分页和分段"] },
+        { "name": "页面置换算法", "aliases": ["页面置换", "缺页置换"] },
+        { "name": "零拷贝", "aliases": ["zero copy", "zerocopy"] },
+        { "name": "I/O 多路复用", "aliases": ["io多路复用", "多路复用", "select poll epoll"] },
+        { "name": "用户态与内核态", "aliases": ["用户态内核态", "用户态和内核态"] },
+        { "name": "互斥锁与自旋锁", "aliases": ["互斥锁 自旋锁"] }
+      ]
+    },
+    {
+      "name": "计算机组成",
+      "aliases": ["计组", "组成原理", "计算机组成原理"],
+      "subjects": [
+        { "name": "CPU 缓存", "aliases": ["cpu cache", "cpu高速缓存"] },
+        { "name": "缓存一致性", "aliases": ["mesi"] },
+        { "name": "CPU 执行程序过程", "aliases": ["cpu执行过程"] },
+        { "name": "存储器层次结构", "aliases": ["存储层次"] },
+        { "name": "浮点数表示", "aliases": ["浮点数"] }
+      ]
+    },
+    {
+      "name": "MySQL",
+      "aliases": ["数据库", "图解mysql", "mysql数据库"],
+      "subjects": [
+        { "name": "B+ 树索引", "aliases": ["b+树", "b+tree", "b加树"] },
+        { "name": "索引失效", "aliases": ["索引失效情况"] },
+        { "name": "最左前缀原则", "aliases": ["最左匹配", "最左前缀"] },
+        { "name": "聚簇索引与二级索引", "aliases": ["聚簇索引", "二级索引", "非聚簇索引"] },
+        { "name": "回表与覆盖索引", "aliases": ["回表", "覆盖索引"] },
+        { "name": "事务隔离级别", "aliases": ["隔离级别"] },
+        { "name": "MVCC", "aliases": ["多版本并发控制"] },
+        { "name": "事务 ACID", "aliases": ["acid"] },
+        { "name": "redo log、undo log 与 binlog", "aliases": ["三大日志", "redolog undolog binlog"] },
+        { "name": "两阶段提交", "aliases": [] },
+        { "name": "行锁、间隙锁与临键锁", "aliases": ["间隙锁", "临键锁", "next-key lock"] },
+        { "name": "SQL 执行流程", "aliases": ["sql执行过程", "一条sql执行"] },
+        { "name": "Buffer Pool", "aliases": ["bufferpool"] },
+        { "name": "慢查询优化", "aliases": ["慢sql", "sql优化"] },
+        { "name": "分库分表", "aliases": [] }
+      ]
+    },
+    {
+      "name": "Redis",
+      "aliases": ["图解redis", "缓存"],
+      "subjects": [
+        { "name": "Redis 持久化（RDB / AOF）", "aliases": ["持久化", "rdb aof", "rdb和aof", "redis持久化"] },
+        { "name": "缓存穿透", "aliases": [] },
+        { "name": "缓存击穿", "aliases": [] },
+        { "name": "缓存雪崩", "aliases": [] },
+        { "name": "缓存穿透 / 击穿 / 雪崩", "aliases": ["穿透击穿雪崩", "缓存三大问题"] },
+        { "name": "数据类型与底层结构", "aliases": ["数据类型", "底层数据结构"] },
+        { "name": "跳表", "aliases": ["skiplist", "zset底层"] },
+        { "name": "过期删除与内存淘汰", "aliases": ["过期删除", "内存淘汰", "淘汰策略"] },
+        { "name": "主从复制", "aliases": [] },
+        { "name": "哨兵机制", "aliases": ["哨兵", "sentinel"] },
+        { "name": "Redis Cluster", "aliases": ["集群", "cluster"] },
+        { "name": "缓存与数据库一致性", "aliases": ["双写一致性", "缓存一致性"] },
+        { "name": "Redis 分布式锁", "aliases": ["分布式锁", "redis锁", "setnx"] },
+        { "name": "Redis 单线程模型", "aliases": ["单线程", "redis为什么快"] },
+        { "name": "大 Key 与热 Key", "aliases": ["大key", "热key", "bigkey"] }
+      ]
+    },
+    {
+      "name": "Java",
+      "aliases": ["java基础", "java集合", "集合", "javase"],
+      "subjects": [
+        { "name": "HashMap 底层原理", "aliases": ["hashmap原理", "hashmap底层"] },
+        { "name": "ConcurrentHashMap", "aliases": ["chm"] },
+        { "name": "ArrayList 与 LinkedList", "aliases": ["arraylist linkedlist", "arraylist和linkedlist"] },
+        { "name": "equals 与 hashCode", "aliases": ["equals hashcode", "equals和hashcode"] },
+        { "name": "String、StringBuilder 与 StringBuffer", "aliases": ["string stringbuilder stringbuffer"] },
+        { "name": "类型擦除", "aliases": ["泛型擦除"] },
+        { "name": "动态代理", "aliases": ["jdk动态代理", "cglib"] },
+        { "name": "异常体系", "aliases": [] },
+        { "name": "值传递与引用传递", "aliases": ["值传递"] },
+        { "name": "接口与抽象类", "aliases": ["接口和抽象类"] }
+      ]
+    },
+    {
+      "name": "并发",
+      "aliases": ["java并发", "多线程", "juc", "并发编程"],
+      "subjects": [
+        { "name": "synchronized 锁升级", "aliases": ["锁升级"] },
+        { "name": "volatile 关键字", "aliases": ["volatile"] },
+        { "name": "AQS 原理", "aliases": ["aqs"] },
+        { "name": "ABA 问题", "aliases": ["aba"] },
+        { "name": "线程池参数与原理", "aliases": ["线程池", "threadpoolexecutor"] },
+        { "name": "ThreadLocal 内存泄漏", "aliases": ["threadlocal泄漏"] },
+        { "name": "JMM 内存模型", "aliases": ["jmm", "java内存模型"] },
+        { "name": "happens-before", "aliases": ["先行发生"] },
+        { "name": "CountDownLatch 与 CyclicBarrier", "aliases": [] }
+      ]
+    },
+    {
+      "name": "JVM",
+      "aliases": ["java虚拟机", "虚拟机"],
+      "subjects": [
+        { "name": "JVM 内存区域", "aliases": ["运行时数据区", "内存区域", "jvm内存结构"] },
+        { "name": "垃圾回收算法", "aliases": ["gc算法"] },
+        { "name": "垃圾回收器", "aliases": ["gc收集器", "垃圾收集器", "cms g1"] },
+        { "name": "类加载机制", "aliases": ["类加载过程"] },
+        { "name": "双亲委派模型", "aliases": ["双亲委派"] },
+        { "name": "对象创建过程", "aliases": [] },
+        { "name": "JVM 调优", "aliases": ["jvm参数调优"] },
+        { "name": "OOM 排查", "aliases": ["内存溢出排查"] },
+        { "name": "强软弱虚引用", "aliases": ["四种引用", "引用类型"] }
+      ]
+    },
+    {
+      "name": "Spring",
+      "aliases": ["spring boot", "springboot", "spring框架"],
+      "subjects": [
+        { "name": "Bean 生命周期", "aliases": ["bean生命周期"] },
+        { "name": "循环依赖与三级缓存", "aliases": ["循环依赖", "三级缓存"] },
+        { "name": "AOP 原理", "aliases": ["aop"] },
+        { "name": "Spring 事务传播", "aliases": ["事务传播", "传播行为"] },
+        { "name": "Spring 事务失效", "aliases": ["事务失效"] },
+        { "name": "Spring Boot 自动配置", "aliases": ["自动配置", "自动装配"] },
+        { "name": "Spring MVC 流程", "aliases": ["springmvc流程", "mvc流程"] }
+      ]
+    },
+    {
+      "name": "消息队列",
+      "aliases": ["mq", "消息中间件", "kafka", "rocketmq", "rabbitmq"],
+      "subjects": [
+        { "name": "消息可靠性", "aliases": ["消息丢失"] },
+        { "name": "重复消费与幂等", "aliases": ["重复消费", "幂等"] },
+        { "name": "消息顺序性", "aliases": ["顺序消息"] },
+        { "name": "消息积压", "aliases": [] },
+        { "name": "Kafka 高性能原理", "aliases": ["kafka为什么快"] },
+        { "name": "延迟队列", "aliases": [] }
+      ]
+    },
+    {
+      "name": "分布式",
+      "aliases": ["分布式系统", "微服务"],
+      "subjects": [
+        { "name": "CAP 与 BASE", "aliases": ["cap", "cap理论", "base理论"] },
+        { "name": "分布式锁", "aliases": [] },
+        { "name": "分布式事务", "aliases": ["2pc", "tcc", "seata"] },
+        { "name": "分布式 ID", "aliases": ["雪花算法", "全局id"] },
+        { "name": "一致性哈希", "aliases": [] },
+        { "name": "Raft 算法", "aliases": ["raft"] },
+        { "name": "限流算法", "aliases": ["限流", "令牌桶", "漏桶"] },
+        { "name": "RPC 原理", "aliases": ["rpc"] },
+        { "name": "服务注册与发现", "aliases": ["注册中心"] }
+      ]
+    },
+    {
+      "name": "设计模式",
+      "aliases": ["design pattern"],
+      "subjects": [
+        { "name": "单例模式", "aliases": ["单例", "双重检查锁"] },
+        { "name": "工厂模式", "aliases": ["工厂"] },
+        { "name": "代理模式", "aliases": ["代理"] },
+        { "name": "策略模式", "aliases": ["策略"] },
+        { "name": "观察者模式", "aliases": ["观察者"] },
+        { "name": "模板方法模式", "aliases": ["模板方法"] },
+        { "name": "责任链模式", "aliases": ["责任链"] },
+        { "name": "适配器模式", "aliases": ["适配器"] },
+        { "name": "装饰器模式", "aliases": ["装饰器", "装饰者"] },
+        { "name": "建造者模式", "aliases": ["建造者", "builder"] }
+      ]
+    }
+  ]
+}

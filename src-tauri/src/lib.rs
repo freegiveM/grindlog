@@ -3,10 +3,12 @@ mod day;
 mod db;
 mod desktop;
 mod error;
+mod llm;
 mod services;
+mod worker;
 
-use std::sync::Mutex;
 use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
 
 use tauri::Manager;
 
@@ -35,6 +37,11 @@ pub fn run() {
             if let Err(e) = services::backup::daily(&conn, &backup_dir) {
                 eprintln!("grindlog: daily backup failed: {e}");
             }
+            let worker_db = db_file.clone();
+            let llm_config = llm::LlmConfig::load(app.path().app_config_dir().ok().as_deref());
+            services::normalize::install(app.path().app_config_dir().ok().as_deref());
+            let llm_client = Arc::new(llm::LlmClient::new(llm_config));
+            app.manage(llm_client.clone());
             app.manage(commands::Db(Mutex::new(conn)));
             app.manage(commands::AppPaths {
                 db_file,
@@ -48,11 +55,15 @@ pub fn run() {
             let (wake_tx, wake_rx) = mpsc::channel();
             app.manage(desktop::ReminderWake(wake_tx));
             desktop::spawn_reminder(app.handle().clone(), wake_rx);
+            let (jobs_tx, jobs_rx) = mpsc::channel();
+            app.manage(worker::JobsWake(jobs_tx));
+            worker::spawn(app.handle().clone(), worker_db, jobs_rx, llm_client);
             Ok(())
         })
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::today,
+            commands::llm_status,
             commands::list_tasks,
             commands::add_task,
             commands::update_task,
@@ -90,3 +101,6 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
+
+#[cfg(test)]
+mod live_llm;
