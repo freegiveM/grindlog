@@ -7,6 +7,21 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
+### Added
+
+- 统计页：年度热力图、连续打卡（当前 / 最长）、难度与标签分布、周题量
+- 深色模式：复用 `theme-night` 设计令牌
+- Markdown 笔记：心得 / 笔记支持 Markdown 渲染，代码块高亮按需加载
+- 每日提醒：到设定时间（默认 21:30，默认关闭）当天仍未完成任何一项时，发送 Windows 系统通知，每个逻辑日最多一次；设置页可开关、选择时间、发送测试通知
+- 导出 CSV：全部记录，UTF-8 BOM，单元格加引号，并防止公式注入，可直接用 Excel 打开
+- 导出 Markdown：按日期分组，包含标签、心得与汇总；可导出全部历史或指定日期范围
+- 周回顾：统计页一键导出本周（周一至周日）的 Markdown 回顾
+- NSIS 安装包：`pnpm tauri build` 生成 `Grindlog_<version>_x64-setup.exe`（约 2.6 MiB）
+
+## [0.1.0] - 2026-12-03
+
 ### Added
 
 - 项目文档：README、产品规格、架构设计、数据模型、路线图
@@ -33,11 +48,7 @@
 - 自动备份：每个逻辑日首次启动用 `VACUUM INTO` 备份数据库，保留最近 N 份（默认 7）；支持手动备份
 - JSON 导出 / 导入：完整导出全部数据与设置；导入在单个事务中替换数据，校验格式、版本、列名与外键，导入前自动备份
 - 设置页：日切时间、关闭到托盘、快捷键（被占用时回滚）、备份份数、打开数据文件夹
-- 统计页：年度热力图、连续打卡（当前 / 最长）、难度与标签分布、周题量
-- 深色模式：复用 `theme-night` 设计令牌
-- Markdown 笔记：心得 / 笔记支持 Markdown 渲染，代码块高亮按需加载
-- 每日提醒：到设定时间（默认 21:30，默认关闭）当天仍未完成任何一项时，发送 Windows 系统通知，每个逻辑日最多一次；设置页可开关、选择时间、发送测试通知
-- 导出 CSV：全部记录，UTF-8 BOM，单元格加引号，并防止公式注入，可直接用 Excel 打开
-- 导出 Markdown：按日期分组，包含标签、心得与汇总；可导出全部历史或指定日期范围
-- 周回顾：统计页一键导出本周（周一至周日）的 Markdown 回顾
-- NSIS 安装包：`pnpm tauri build` 生成 `Grindlog_<version>_x64-setup.exe`（约 2.6 MiB）
+
+[Unreleased]: https://github.com/freegiveM/grindlog/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/freegiveM/grindlog/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/freegiveM/grindlog/releases/tag/v0.1.0
