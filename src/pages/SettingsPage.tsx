@@ -2,15 +2,18 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 
+import { Segmented, type Option } from '../components/Segmented';
 import { errorMessage } from '../features/tasks/useTasks';
 import { formatDay } from '../lib/date';
 import { inTauri } from '../lib/desktop';
+import { applyTheme } from '../lib/theme';
 import {
   repo,
   type AppInfo,
   type BackupInfo,
   type Settings,
   type SettingsPatch,
+  type Theme,
 } from '../repository';
 import '../styles/settings.css';
 
@@ -18,7 +21,20 @@ const NOTICE_MS = 2500;
 const SHOWN_BACKUPS = 5;
 const DESKTOP_ONLY = '仅桌面端可用';
 const JSON_FILTER = [{ name: 'JSON', extensions: ['json'] }];
-const EDITABLE = ['dayCutoff', 'closeToTray', 'quickShortcut', 'backupKeep'] as const;
+const EDITABLE = [
+  'dayCutoff',
+  'closeToTray',
+  'quickShortcut',
+  'backupKeep',
+  'theme',
+  'reminderEnabled',
+  'reminderTime',
+] as const;
+const THEME_OPTIONS: readonly Option<Theme>[] = [
+  { value: 'system', label: '跟随系统' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+];
 
 function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -108,6 +124,7 @@ export function SettingsPage() {
       const next = await repo.settings.update(patch);
       setSaved(next);
       setDraft(next);
+      applyTheme(next.theme);
       setNotice('设置已保存');
     });
 
@@ -140,7 +157,20 @@ export function SettingsPage() {
       if (!confirmed) return;
       const s = await repo.data.importFrom(path);
       await refresh(false);
+      applyTheme((await repo.settings.get()).theme);
       setNotice(`已导入 ${s.tasks} 条记录、${s.lists} 个题单、${s.reviews} 条待复习`);
+    });
+
+  const exportAs = (format: 'csv' | 'md') =>
+    run(async () => {
+      const path = await save({
+        defaultPath: `grindlog-${formatDay(new Date())}.${format}`,
+        filters: [{ name: format === 'csv' ? 'CSV' : 'Markdown', extensions: [format] }],
+      });
+      if (!path) return;
+      if (format === 'csv') await repo.data.exportCsv(path);
+      else await repo.data.exportMarkdown(path, null, null);
+      setNotice(format === 'csv' ? '已导出 CSV' : '已导出 Markdown');
     });
 
   return (
@@ -163,6 +193,18 @@ export function SettingsPage() {
           </button>
         </div>
       </header>
+
+      <section className="section setting-group" aria-label="外观">
+        <h2>外观</h2>
+        <Row label="主题" hint="深色模式适合夜间刷题；跟随系统时随 Windows 设置切换">
+          <Segmented
+            label="主题"
+            value={draft.theme}
+            options={THEME_OPTIONS}
+            onChange={(t) => set('theme', t)}
+          />
+        </Row>
+      </section>
 
       <section className="section setting-group" aria-label="打卡">
         <h2>打卡</h2>
@@ -197,6 +239,41 @@ export function SettingsPage() {
             value={draft.quickShortcut}
             onChange={(e) => set('quickShortcut', e.target.value)}
           />
+        </Row>
+      </section>
+
+      <section className="section setting-group" aria-label="提醒">
+        <h2>提醒</h2>
+        <Row label="每日提醒" hint="到点时如果今天还没有完成任何一项，弹出系统通知；每天最多一次">
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={draft.reminderEnabled}
+              onChange={(e) => set('reminderEnabled', e.target.checked)}
+            />
+            开启
+          </label>
+          <input
+            type="time"
+            className="field"
+            aria-label="提醒时间"
+            disabled={!draft.reminderEnabled}
+            value={draft.reminderTime}
+            onChange={(e) => set('reminderTime', e.target.value)}
+          />
+          <button
+            className="btn"
+            disabled={!inTauri || busy}
+            title={inTauri ? '立即发送一条测试通知' : DESKTOP_ONLY}
+            onClick={() =>
+              void run(async () => {
+                await repo.settings.testReminder();
+                setNotice('已发送测试通知');
+              })
+            }
+          >
+            测试
+          </button>
         </Row>
       </section>
 
@@ -273,6 +350,24 @@ export function SettingsPage() {
             onClick={() => void importData()}
           >
             导入 JSON
+          </button>
+        </Row>
+        <Row label="导出阅读版" hint="CSV 可用 Excel 打开分析；Markdown 按日期整理全部记录与心得">
+          <button
+            className="btn"
+            disabled={!inTauri || busy}
+            title={inTauri ? undefined : DESKTOP_ONLY}
+            onClick={() => void exportAs('csv')}
+          >
+            导出 CSV
+          </button>
+          <button
+            className="btn"
+            disabled={!inTauri || busy}
+            title={inTauri ? undefined : DESKTOP_ONLY}
+            onClick={() => void exportAs('md')}
+          >
+            导出 Markdown
           </button>
         </Row>
       </section>

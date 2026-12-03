@@ -14,10 +14,12 @@ use crate::services::{
     self,
     backup::{self, BackupInfo},
     catalog::{self, CatalogProblem},
+    export,
     history::{self, DaySummary},
     lists::{self, ListItem, ListSummary, NewList},
     reviews::{self, ReviewView},
     settings::{self, Settings, SettingsPatch},
+    stats::{self, StatsOverview},
     tasks::{self, NewTask, Status, TaskEdit, TaskView},
     transfer::{self, ImportSummary},
 };
@@ -114,6 +116,27 @@ pub fn history_related(db: State<Db>, task_id: i64) -> AppResult<Vec<TaskView>> 
     db.with(|c| history::related(c, task_id))
 }
 
+/// Sends a sample reminder so the user can check notifications work.
+#[tauri::command]
+pub fn test_reminder(app: AppHandle) {
+    desktop::notify(&app, "Grindlog 提醒测试", "每日提醒会以这样的通知出现");
+}
+
+// ---- stats ----
+
+#[tauri::command]
+pub fn stats_overview(db: State<Db>) -> AppResult<StatsOverview> {
+    db.with(|c| {
+        let today = services::today(c)?;
+        stats::overview(c, &today)
+    })
+}
+
+#[tauri::command]
+pub fn stats_year(db: State<Db>, year: i32) -> AppResult<Vec<DaySummary>> {
+    db.with(|c| stats::year(c, year))
+}
+
 // ---- problem lists ----
 
 #[tauri::command]
@@ -189,13 +212,19 @@ pub fn get_settings(db: State<Db>) -> AppResult<Settings> {
 
 /// Saves settings; a shortcut that cannot be registered is rolled back.
 #[tauri::command]
-pub fn update_settings(app: AppHandle, db: State<Db>, patch: SettingsPatch) -> AppResult<Settings> {
+pub fn update_settings(
+    app: AppHandle,
+    db: State<Db>,
+    wake: State<desktop::ReminderWake>,
+    patch: SettingsPatch,
+) -> AppResult<Settings> {
     let before = db.with(|c| settings::get(c))?;
     let shortcut_changed = patch
         .quick_shortcut
         .as_deref()
         .is_some_and(|s| s.trim() != before.quick_shortcut);
     let after = db.with(|c| settings::update(c, patch))?;
+    wake.poke();
     if shortcut_changed && let Err(e) = desktop::register_shortcut(&app) {
         let restore = SettingsPatch {
             quick_shortcut: Some(before.quick_shortcut),
@@ -219,6 +248,27 @@ pub fn backup_now(db: State<Db>, paths: State<AppPaths>) -> AppResult<Vec<Backup
     backup::list(&paths.backup_dir)
 }
 
+/// Every record as CSV (UTF-8 with BOM, opens directly in Excel).
+#[tauri::command]
+pub fn export_csv(db: State<Db>, path: String) -> AppResult<()> {
+    let text = db.with(|c| export::csv(c))?;
+    std::fs::write(path, text)?;
+    Ok(())
+}
+
+/// Records of a date range (or everything) as Markdown.
+#[tauri::command]
+pub fn export_markdown(
+    db: State<Db>,
+    path: String,
+    from: Option<String>,
+    to: Option<String>,
+) -> AppResult<()> {
+    let text = db.with(|c| export::markdown(c, from.as_deref(), to.as_deref()))?;
+    std::fs::write(path, text)?;
+    Ok(())
+}
+
 #[tauri::command]
 pub fn export_data(db: State<Db>, path: String) -> AppResult<()> {
     let data = db.with(|c| transfer::export(c))?;
@@ -233,6 +283,7 @@ pub fn import_data(
     app: AppHandle,
     db: State<Db>,
     paths: State<AppPaths>,
+    wake: State<desktop::ReminderWake>,
     path: String,
 ) -> AppResult<ImportSummary> {
     let text = std::fs::read_to_string(path)?;
@@ -242,6 +293,7 @@ pub fn import_data(
         backup::snapshot(c, &paths.backup_dir, Some("pre-import"))?;
         transfer::import(c, &data)
     })?;
+    wake.poke();
     // Imported settings may carry another shortcut.
     if let Err(e) = desktop::register_shortcut(&app) {
         eprintln!("grindlog: {e}");

@@ -51,4 +51,14 @@
   --accent: #7fb09c;
   --accent-soft: #24332e;
   --accent-text: #10130f;
+  --danger: #d9796c;
+
+  --easy: #74b884;
+  --medium: #d6a95a;
+  --hard: #d9796c;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.45);
+
+  color-scheme: dark;
 }

@@ -1,0 +1,281 @@
+/* Stats page: metric cards, year heat map, weekly bars, distributions. */
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.metric {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.metric strong {
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.metric small {
+  margin-left: 3px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.metric span {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.stats .section-head {
+  align-items: center;
+}
+
+.muted {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+/* ---------- Year heat map ---------- */
+
+.year-scroll {
+  padding: 0 var(--space-4) var(--space-4);
+  overflow-x: auto;
+}
+
+.year {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 6px;
+  width: max-content;
+}
+
+.year-months {
+  display: grid;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.year-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, 12px);
+  gap: 3px;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 12px;
+}
+
+.year-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 12px);
+}
+
+.cell {
+  display: block;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--heat, var(--surface-2));
+}
+
+.cell.empty-cell {
+  background: none;
+}
+
+button.cell:hover {
+  outline: 1.5px solid var(--text-3);
+  outline-offset: 0;
+}
+
+.h1 {
+  --heat: color-mix(in srgb, var(--accent) 25%, var(--surface-2));
+}
+
+.h2 {
+  --heat: color-mix(in srgb, var(--accent) 50%, var(--surface-2));
+}
+
+.h3 {
+  --heat: color-mix(in srgb, var(--accent) 75%, var(--surface-2));
+}
+
+.h4 {
+  --heat: var(--accent);
+}
+
+.cell.is-today {
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
+}
+
+.cell.is-future {
+  opacity: 0.4;
+}
+
+.year-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin-top: var(--space-2);
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+/* ---------- Grid of charts ---------- */
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  align-items: start;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.dot.lc,
+.seg.lc {
+  background: var(--accent);
+}
+
+.dot.bagu,
+.seg.bagu {
+  background: var(--medium);
+}
+
+.weeks {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 6px;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.week {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.week-total {
+  min-height: 14px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 22px;
+  height: 120px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.seg {
+  display: block;
+  transition: height 0.35s var(--ease);
+}
+
+.week-label {
+  color: var(--text-3);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bars {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-4) var(--space-4);
+  list-style: none;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: 76px 1fr 32px;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+}
+
+.bar-label {
+  overflow: hidden;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-2);
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.35s var(--ease);
+}
+
+.bar-fill.easy {
+  background: var(--easy);
+}
+
+.bar-fill.medium {
+  background: var(--medium);
+}
+
+.bar-fill.hard {
+  background: var(--hard);
+}
+
+.bar-fill.unknown {
+  background: var(--text-3);
+}
+
+/* Same as other pages: success toast. */
+.toast.notice {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.bar-count {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

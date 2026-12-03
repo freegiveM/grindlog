@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Icon } from '../../components/Icon';
+import { Markdown } from '../../components/Markdown';
 import type { Review } from '../../repository';
 import { reviewChips } from '../tasks/labels';
 import { TaskTitle } from '../tasks/TaskTitle';
@@ -45,7 +46,7 @@ export function ReviewItem({ review, today, onAddToday, onPostpone, onComplete, 
             </span>
           ))}
         </div>
-        {review.lastNote && <p className="task-note">{review.lastNote}</p>}
+        {review.lastNote && <Markdown className="task-note" source={review.lastNote} />}
       </div>
 
       <div className="review-actions">

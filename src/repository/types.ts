@@ -120,6 +120,38 @@ export interface NewList {
   items: ImportItem[];
 }
 
+export interface Count {
+  key: string;
+  count: number;
+}
+
+export interface WeekCount {
+  /** Monday of the week. */
+  weekStart: string;
+  lc: number;
+  bagu: number;
+}
+
+export interface StatsOverview {
+  /** Consecutive check-in days ending today (or yesterday while today is open). */
+  currentStreak: number;
+  bestStreak: number;
+  activeDays: number;
+  doneTotal: number;
+  problemsSolved: number;
+  topicsStudied: number;
+  /** Distinct solved problems per difficulty (`unknown` when unset). */
+  byDifficulty: Count[];
+  /** Distinct solved problems per catalog tag, top first. */
+  byTag: Count[];
+  /** Completed interview-prep records per category. */
+  byCategory: Count[];
+  /** Last 12 weeks, oldest first. */
+  weekly: WeekCount[];
+}
+
+export type Theme = 'system' | 'light' | 'dark';
+
 export interface Settings {
   /** `HH:MM`; earlier times count as the previous day. */
   dayCutoff: string;
@@ -127,6 +159,10 @@ export interface Settings {
   quickShortcut: string;
   backupKeep: number;
   lastBackupAt: string | null;
+  theme: Theme;
+  reminderEnabled: boolean;
+  /** `HH:MM`, local time. */
+  reminderTime: string;
 }
 
 export type SettingsPatch = Partial<Omit<Settings, 'lastBackupAt'>>;
@@ -196,12 +232,20 @@ export interface ListRepository {
   remove(id: number): Promise<void>;
 }
 
+export interface StatsRepository {
+  overview(): Promise<StatsOverview>;
+  /** Per-day totals of a year; days without tasks are omitted. */
+  year(year: number): Promise<DaySummary[]>;
+}
+
 export interface SettingsRepository {
   get(): Promise<Settings>;
   /** Validates every field first; nothing is saved if one is invalid. */
   update(patch: SettingsPatch): Promise<Settings>;
   /** `null` in the browser preview. */
   info(): Promise<AppInfo | null>;
+  /** Sends a sample notification; desktop only. */
+  testReminder(): Promise<void>;
 }
 
 /** Backups and file transfer; desktop only except `backups`. */
@@ -210,6 +254,9 @@ export interface DataRepository {
   backups(): Promise<BackupInfo[]>;
   backupNow(): Promise<BackupInfo[]>;
   exportTo(path: string): Promise<void>;
+  exportCsv(path: string): Promise<void>;
+  /** Records between `from` and `to` (inclusive); `null` means unbounded. */
+  exportMarkdown(path: string, from: string | null, to: string | null): Promise<void>;
   /** Replaces all data with the file's, after an automatic backup. */
   importFrom(path: string): Promise<ImportSummary>;
 }
@@ -224,4 +271,5 @@ export interface Repository {
   lists: ListRepository;
   settings: SettingsRepository;
   data: DataRepository;
+  stats: StatsRepository;
 }

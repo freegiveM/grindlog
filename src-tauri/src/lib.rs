@@ -6,6 +6,7 @@ mod error;
 mod services;
 
 use std::sync::Mutex;
+use std::sync::mpsc;
 
 use tauri::Manager;
 
@@ -23,6 +24,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -43,6 +45,9 @@ pub fn run() {
             if let Err(e) = desktop::register_shortcut(app.handle()) {
                 eprintln!("grindlog: {e}");
             }
+            let (wake_tx, wake_rx) = mpsc::channel();
+            app.manage(desktop::ReminderWake(wake_tx));
+            desktop::spawn_reminder(app.handle().clone(), wake_rx);
             Ok(())
         })
         .on_window_event(desktop::on_window_event)
@@ -75,7 +80,12 @@ pub fn run() {
             commands::list_backups,
             commands::backup_now,
             commands::export_data,
+            commands::export_csv,
+            commands::export_markdown,
             commands::import_data,
+            commands::stats_overview,
+            commands::stats_year,
+            commands::test_reminder,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,13 +1,15 @@
 import builtinCatalog from '../../resources/catalog/hot100.json';
-import { isDay, logicalDay } from '../lib/date';
+import { addDays, diffDays, isDay, logicalDay, parseDay } from '../lib/date';
 import type {
   CatalogProblem,
+  Count,
   DaySummary,
   NewTask,
   ProblemList,
   Repository,
   Review,
   Settings,
+  StatsOverview,
   Task,
 } from './types';
 
@@ -20,7 +22,20 @@ const DEFAULT_SETTINGS: Settings = {
   quickShortcut: 'Alt+Shift+G',
   backupKeep: 7,
   lastBackupAt: null,
+  theme: 'system',
+  reminderEnabled: false,
+  reminderTime: '21:30',
 };
+const THEMES = ['system', 'light', 'dark'] as const;
+const STAT_WEEKS = 12;
+const TOP_TAGS = 12;
+const byCount = (a: Count, b: Count) => b.count - a.count || a.key.localeCompare(b.key);
+
+function tally(keys: Iterable<string>): Count[] {
+  const m = new Map<string, number>();
+  for (const k of keys) m.set(k, (m.get(k) ?? 0) + 1);
+  return [...m].map(([key, count]) => ({ key, count })).sort(byCount);
+}
 const CUTOFF = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 const DESKTOP_ONLY = '浏览器预览不支持该操作，请在桌面端使用';
 const BUILTIN_LIST = { name: '力扣热题 100', description: '内置题单，离线可用' };
@@ -249,6 +264,68 @@ export function createMockRepository(
 
   const today = () => logicalDay(now(), state.settings.dayCutoff);
 
+  function daySummaries(prefix: string): DaySummary[] {
+    const days = new Map<string, DaySummary>();
+    for (const t of state.tasks) {
+      if (!t.day.startsWith(`${prefix}-`)) continue;
+      const d = days.get(t.day) ?? { day: t.day, total: 0, done: 0, backfill: false };
+      d.total++;
+      if (t.status === 'done') {
+        d.done++;
+        d.backfill ||= t.source === 'backfill';
+      }
+      days.set(t.day, d);
+    }
+    return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+  }
+
+  function overview(): StatsOverview {
+    const t = today();
+    const done = state.tasks.filter((x) => x.status === 'done');
+    const allDays = [...new Set(done.map((x) => x.day))].sort();
+    let best = 0;
+    let run = 0;
+    let prev: string | null = null;
+    for (const d of allDays.filter((d) => d <= t)) {
+      run = prev && diffDays(d, prev) === 1 ? run + 1 : 1;
+      best = Math.max(best, run);
+      prev = d;
+    }
+    const set = new Set(allDays);
+    let current = 0;
+    for (let d = set.has(t) ? t : addDays(t, -1); set.has(d); d = addDays(d, -1)) current++;
+
+    const start = addDays(t, -((parseDay(t).getDay() + 6) % 7) - 7 * (STAT_WEEKS - 1));
+    const weekly = Array.from({ length: STAT_WEEKS }, (_, i) => ({
+      weekStart: addDays(start, 7 * i),
+      lc: 0,
+      bagu: 0,
+    }));
+    for (const x of done) {
+      const week = weekly[Math.floor(diffDays(x.day, start) / 7)];
+      if (x.day >= start && week) week[x.kind]++;
+    }
+
+    const solved = new Map<string, Task>();
+    for (const x of done) if (x.kind === 'lc' && x.frontendId) solved.set(x.frontendId, x);
+    const topics = new Set(done.filter((x) => x.kind === 'bagu').map((x) => subjectKey(x)));
+    const tags = [...solved.keys()].flatMap(
+      (id) => BUILTIN.find((p) => sameId(p.frontendId, id))?.tags ?? [],
+    );
+    return {
+      currentStreak: current,
+      bestStreak: best,
+      activeDays: allDays.length,
+      doneTotal: done.length,
+      problemsSolved: solved.size,
+      topicsStudied: topics.size,
+      byDifficulty: tally([...solved.values()].map((x) => x.difficulty ?? 'unknown')),
+      byTag: tally(tags).slice(0, TOP_TAGS),
+      byCategory: tally(done.filter((x) => x.kind === 'bagu').map((x) => x.category ?? '')),
+      weekly,
+    };
+  }
+
   function find(id: number): Task {
     const task = state.tasks.find((t) => t.id === id);
     if (!task) throw new Error('task not found');
@@ -395,18 +472,7 @@ export function createMockRepository(
     history: {
       async month(month) {
         assertDay(`${month}-01`);
-        const days = new Map<string, DaySummary>();
-        for (const t of state.tasks) {
-          if (!t.day.startsWith(`${month}-`)) continue;
-          const d = days.get(t.day) ?? { day: t.day, total: 0, done: 0, backfill: false };
-          d.total++;
-          if (t.status === 'done') {
-            d.done++;
-            d.backfill ||= t.source === 'backfill';
-          }
-          days.set(t.day, d);
-        }
-        return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+        return daySummaries(month);
       },
 
       async search(query) {
@@ -502,6 +568,19 @@ export function createMockRepository(
       },
     },
 
+    stats: {
+      async overview() {
+        return overview();
+      },
+
+      async year(year) {
+        if (!Number.isInteger(year) || year < 1970 || year > 9999) {
+          throw new Error(`invalid input: year out of range: ${year}`);
+        }
+        return daySummaries(String(year));
+      },
+    },
+
     settings: {
       async get() {
         return { ...state.settings };
@@ -526,6 +605,18 @@ export function createMockRepository(
           }
           next.backupKeep = n;
         }
+        if (patch.theme != null) {
+          if (!THEMES.includes(patch.theme)) {
+            throw new Error(`invalid input: unknown theme \`${patch.theme}\``);
+          }
+          next.theme = patch.theme;
+        }
+        if (patch.reminderEnabled != null) next.reminderEnabled = patch.reminderEnabled;
+        if (patch.reminderTime != null) {
+          const m = CUTOFF.exec(patch.reminderTime.trim());
+          if (!m) throw new Error(`invalid input: reminder time must be HH:MM`);
+          next.reminderTime = `${m[1].padStart(2, '0')}:${m[2]}`;
+        }
         state.settings = next;
         save();
         return { ...next };
@@ -533,6 +624,10 @@ export function createMockRepository(
 
       async info() {
         return null;
+      },
+
+      async testReminder() {
+        throw new Error(DESKTOP_ONLY);
       },
     },
 
@@ -544,6 +639,12 @@ export function createMockRepository(
         throw new Error(DESKTOP_ONLY);
       },
       async exportTo() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async exportCsv() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async exportMarkdown() {
         throw new Error(DESKTOP_ONLY);
       },
       async importFrom() {

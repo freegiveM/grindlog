@@ -7,7 +7,7 @@ use rusqlite::{Connection, params_from_iter};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::backup;
+use super::{backup, reminder};
 use crate::day::now_utc;
 use crate::db::{self, migrations::SCHEMA_VERSION};
 use crate::error::{AppError, AppResult};
@@ -37,6 +37,7 @@ const INTERNAL_META: &[&str] = &[
     "schema_version",
     backup::LAST_BACKUP_KEY,
     backup::LAST_BACKUP_DAY_KEY,
+    reminder::LAST_REMINDED_KEY,
 ];
 
 #[derive(Debug, Serialize)]

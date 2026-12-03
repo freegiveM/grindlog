@@ -3,10 +3,13 @@
 
 pub mod backup;
 pub mod catalog;
+pub mod export;
 pub mod history;
 pub mod lists;
+pub mod reminder;
 pub mod reviews;
 pub mod settings;
+pub mod stats;
 pub mod tasks;
 pub mod transfer;
 
