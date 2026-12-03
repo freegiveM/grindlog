@@ -16,6 +16,7 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use rusqlite::{Connection, params};
+use serde::Serialize;
 
 use super::patterns::PATTERNS;
 use crate::db;
@@ -101,13 +102,14 @@ impl Stats {
     }
 }
 
-/// Rebuild `topic_stats` as of logical day `today`. Returns the row count.
-pub fn rebuild(
-    conn: &mut Connection,
+/// Accumulate decayed scores as of `today`; with `since`, only events on or
+/// after that day count.
+fn collect(
+    conn: &Connection,
     today: &str,
     half_life: f64,
-    now: DateTime<Utc>,
-) -> AppResult<usize> {
+    since: Option<&str>,
+) -> AppResult<Stats> {
     let today_d = parse(today).ok_or_else(|| AppError::Invalid(format!("bad day {today}")))?;
     let weight = |mode: &str, day: &str| {
         let age = parse(day).map_or(0, |d| (today_d - d).num_days());
@@ -121,9 +123,10 @@ pub fn rebuild(
              FROM tasks t
              JOIN topics o ON o.id = t.topic_id
              JOIN topics r ON r.id = COALESCE(o.merged_into, o.id)
-             WHERE t.kind = 'bagu' AND t.status = 'done' AND t.deleted_at IS NULL",
+             WHERE t.kind = 'bagu' AND t.status = 'done' AND t.deleted_at IS NULL
+               AND (?1 IS NULL OR t.day >= ?1)",
         )?;
-        let rows = stmt.query_map([], |r| {
+        let rows = stmt.query_map([since], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
@@ -159,9 +162,10 @@ pub fn rebuild(
             "SELECT t.day, t.mode, pp.primary_pattern, pp.secondary_pattern
              FROM tasks t
              JOIN problem_patterns pp ON pp.problem_id = t.problem_id
-             WHERE t.kind = 'lc' AND t.status = 'done' AND t.deleted_at IS NULL",
+             WHERE t.kind = 'lc' AND t.status = 'done' AND t.deleted_at IS NULL
+               AND (?1 IS NULL OR t.day >= ?1)",
         )?;
-        let rows = stmt.query_map([], |r| {
+        let rows = stmt.query_map([since], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
@@ -194,6 +198,17 @@ pub fn rebuild(
         }
     }
 
+    Ok(stats)
+}
+
+/// Rebuild `topic_stats` as of logical day `today`. Returns the row count.
+pub fn rebuild(
+    conn: &mut Connection,
+    today: &str,
+    half_life: f64,
+    now: DateTime<Utc>,
+) -> AppResult<usize> {
+    let stats = collect(conn, today, half_life, None)?;
     let stamp = now.to_rfc3339_opts(SecondsFormat::Secs, true);
     let tx = conn.transaction()?;
     tx.execute("DELETE FROM topic_stats", [])?;
@@ -210,6 +225,43 @@ pub fn rebuild(
     }
     tx.commit()?;
     Ok(stats.0.len())
+}
+
+/// One node of a dimension, as stored in `topic_stats`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatRow {
+    pub key: String,
+    pub label: String,
+    pub group: String,
+    pub score: f64,
+    pub count: i64,
+    pub last_day: Option<String>,
+}
+
+/// Scores of one dimension computed live, counting only days on or after
+/// `since` (the cache in `topic_stats` always covers all time).
+pub fn window(
+    conn: &Connection,
+    dim: &str,
+    today: &str,
+    half_life: f64,
+    since: &str,
+) -> AppResult<Vec<StatRow>> {
+    let stats = collect(conn, today, half_life, Some(since))?;
+    Ok(stats
+        .0
+        .into_iter()
+        .filter(|((d, _), _)| *d == dim)
+        .map(|((_, key), a)| StatRow {
+            key,
+            label: a.label,
+            group: a.group,
+            score: a.score,
+            count: a.count,
+            last_day: a.last_day,
+        })
+        .collect())
 }
 
 /// Job handler for `refresh_stats`.
