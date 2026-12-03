@@ -35,6 +35,8 @@ pub struct Settings {
     pub reminder_enabled: bool,
     /// `HH:MM`, local time.
     pub reminder_time: String,
+    /// Half-life of the galaxy frequency score, in days.
+    pub half_life_days: f64,
 }
 
 /// Fields left out are kept as they are.
@@ -55,6 +57,8 @@ pub struct SettingsPatch {
     pub reminder_enabled: Option<bool>,
     #[serde(default)]
     pub reminder_time: Option<String>,
+    #[serde(default)]
+    pub half_life_days: Option<f64>,
 }
 
 /// How many backup files to keep.
@@ -82,6 +86,7 @@ pub fn get(conn: &Connection) -> AppResult<Settings> {
         reminder_enabled: get_meta(conn, REMINDER_ENABLED_KEY)?.is_some_and(|v| v == "1"),
         reminder_time: get_meta(conn, REMINDER_TIME_KEY)?
             .unwrap_or_else(|| DEFAULT_REMINDER_TIME.into()),
+        half_life_days: super::insights::half_life(conn)?,
     })
 }
 
@@ -126,9 +131,25 @@ pub fn update(conn: &mut Connection, patch: SettingsPatch) -> AppResult<Settings
     if let Some(time) = patch.reminder_time {
         writes.push((REMINDER_TIME_KEY, hhmm(&time)?));
     }
+    let half_life_changed = match patch.half_life_days {
+        Some(d) if d.is_finite() && (1.0..=3650.0).contains(&d) => {
+            writes.push((super::insights::HALF_LIFE_KEY, d.to_string()));
+            true
+        }
+        Some(_) => {
+            return Err(AppError::Invalid(
+                "half-life must be between 1 and 3650 days".into(),
+            ));
+        }
+        None => false,
+    };
     let tx = conn.transaction()?;
     for (key, value) in &writes {
         set_meta(&tx, key, value)?;
+    }
+    if half_life_changed {
+        // Scores depend on the half-life: recompute them in the background.
+        super::jobs::stats_dirty(&tx, chrono::Utc::now())?;
     }
     tx.commit()?;
     get(conn)
@@ -181,6 +202,14 @@ mod tests {
                 reminder_time: Some("9pm".into()),
                 ..Default::default()
             },
+            SettingsPatch {
+                half_life_days: Some(0.0),
+                ..Default::default()
+            },
+            SettingsPatch {
+                half_life_days: Some(f64::NAN),
+                ..Default::default()
+            },
         ] {
             assert!(update(&mut conn, bad).is_err());
         }
@@ -195,9 +224,19 @@ mod tests {
                 theme: Some("dark".into()),
                 reminder_enabled: Some(true),
                 reminder_time: Some("9:05".into()),
+                half_life_days: Some(45.0),
             },
         )
         .unwrap();
+        assert!((s.half_life_days - 45.0).abs() < 1e-9);
+        let queued: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM jobs WHERE kind = 'refresh_stats'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(queued, 1, "changing the half-life queues a stats refresh");
         assert_eq!(
             (
                 s.day_cutoff.as_str(),

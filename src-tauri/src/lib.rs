@@ -97,6 +97,8 @@ pub fn run() {
             commands::stats_overview,
             commands::stats_year,
             commands::test_reminder,
+            commands::galaxy_nodes,
+            commands::galaxy_detail,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

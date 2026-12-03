@@ -4,6 +4,7 @@
 pub mod backup;
 pub mod catalog;
 pub mod export;
+pub mod galaxy;
 pub mod history;
 pub mod insights;
 pub mod jobs;

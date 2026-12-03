@@ -362,3 +362,24 @@ pub fn llm_status(
         Ok(llm.config().status(crate::llm::calls_today(c, &day)?))
     })
 }
+
+// ---- galaxy ----
+
+/// Star nodes of one dimension; `window_days` is 30, 90 or absent (all time).
+#[tauri::command]
+pub fn galaxy_nodes(
+    db: State<Db>,
+    dim: String,
+    window_days: Option<i64>,
+) -> AppResult<Vec<services::insights::StatRow>> {
+    db.with(|c| services::galaxy::nodes(c, &dim, window_days))
+}
+
+#[tauri::command]
+pub fn galaxy_detail(
+    db: State<Db>,
+    dim: String,
+    key: String,
+) -> AppResult<services::galaxy::GalaxyDetail> {
+    db.with(|c| services::galaxy::detail(c, &dim, &key))
+}

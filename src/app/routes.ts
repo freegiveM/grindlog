@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import type { IconName } from '../components/Icon';
+import { GalaxyPage } from '../pages/GalaxyPage';
 import { HistoryPage } from '../pages/HistoryPage';
 import { ListsPage } from '../pages/ListsPage';
 import { ReviewPage } from '../pages/ReviewPage';
@@ -23,6 +24,6 @@ export const ROUTES: Route[] = [
   { id: 'review', label: '复习', icon: 'review', page: ReviewPage },
   { id: 'lists', label: '题单', icon: 'list', page: ListsPage },
   { id: 'stats', label: '统计', icon: 'chart', page: StatsPage },
-  { id: 'galaxy', label: '星图', icon: 'galaxy' },
+  { id: 'galaxy', label: '星图', icon: 'galaxy', page: GalaxyPage },
   { id: 'settings', label: '设置', icon: 'settings', page: SettingsPage },
 ];

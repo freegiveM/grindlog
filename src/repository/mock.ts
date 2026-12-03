@@ -12,6 +12,7 @@ import type {
   StatsOverview,
   Task,
 } from './types';
+import { createMockGalaxy } from './mockGalaxy';
 
 const STORAGE_KEY = 'grindlog.mock.v1';
 const BUILTIN = builtinCatalog as CatalogProblem[];
@@ -25,6 +26,7 @@ const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   reminderEnabled: false,
   reminderTime: '21:30',
+  halfLifeDays: 30,
 };
 const THEMES = ['system', 'light', 'dark'] as const;
 const STAT_WEEKS = 12;
@@ -568,6 +570,12 @@ export function createMockRepository(
       },
     },
 
+    galaxy: createMockGalaxy(
+      () => state.tasks,
+      () => state.settings.halfLifeDays,
+      now,
+    ),
+
     stats: {
       async overview() {
         return overview();
@@ -616,6 +624,13 @@ export function createMockRepository(
           const m = CUTOFF.exec(patch.reminderTime.trim());
           if (!m) throw new Error(`invalid input: reminder time must be HH:MM`);
           next.reminderTime = `${m[1].padStart(2, '0')}:${m[2]}`;
+        }
+        if (patch.halfLifeDays != null) {
+          const d = patch.halfLifeDays;
+          if (!Number.isFinite(d) || d < 1 || d > 3650) {
+            throw new Error('invalid input: half-life must be between 1 and 3650 days');
+          }
+          next.halfLifeDays = d;
         }
         state.settings = next;
         save();
