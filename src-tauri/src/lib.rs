@@ -39,7 +39,8 @@ pub fn run() {
             }
             let worker_db = db_file.clone();
             let llm_config = llm::LlmConfig::load(app.path().app_config_dir().ok().as_deref());
-            app.manage(Arc::new(llm::LlmClient::new(llm_config)));
+            let llm_client = Arc::new(llm::LlmClient::new(llm_config));
+            app.manage(llm_client.clone());
             app.manage(commands::Db(Mutex::new(conn)));
             app.manage(commands::AppPaths {
                 db_file,
@@ -55,7 +56,7 @@ pub fn run() {
             desktop::spawn_reminder(app.handle().clone(), wake_rx);
             let (jobs_tx, jobs_rx) = mpsc::channel();
             app.manage(worker::JobsWake(jobs_tx));
-            worker::spawn(app.handle().clone(), worker_db, jobs_rx);
+            worker::spawn(app.handle().clone(), worker_db, jobs_rx, llm_client);
             Ok(())
         })
         .on_window_event(desktop::on_window_event)

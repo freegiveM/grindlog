@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use crate::db;
 use crate::error::AppResult;
+use crate::llm::LlmClient;
 
 pub const DAILY_SWEEP: &str = "daily_sweep";
 pub const REFRESH_STATS: &str = "refresh_stats";
@@ -260,13 +261,20 @@ fn sweep(conn: &mut Connection, day: &str, now: DateTime<Utc>) -> AppResult<()> 
         [ts(now - Duration::days(KEEP_DONE_DAYS))],
     )?;
     enqueue(&tx, REFRESH_STATS, "", &json!({}), Mode::Repeat, now)?;
+    // Backfill problems practised before classification existed.
+    super::patterns::enqueue_missing(&tx, now)?;
     db::set_meta(&tx, LAST_SWEEP_KEY, day)?;
     tx.commit()?;
     Ok(())
 }
 
 /// Execute one job. The error string is stored in `last_error`.
-pub fn run(conn: &mut Connection, job: &Job, now: DateTime<Utc>) -> Result<(), String> {
+pub fn run(
+    conn: &mut Connection,
+    job: &Job,
+    llm: &LlmClient,
+    now: DateTime<Utc>,
+) -> Result<(), String> {
     match job.kind.as_str() {
         DAILY_SWEEP => {
             let day = job
@@ -279,6 +287,7 @@ pub fn run(conn: &mut Connection, job: &Job, now: DateTime<Utc>) -> Result<(), S
         // `topic_stats` is computed in a later M5 step; for now a refresh
         // only lets the worker notify the frontend.
         REFRESH_STATS => Ok(()),
+        super::patterns::CLASSIFY_PROBLEM => super::patterns::run(conn, &job.payload, llm, now),
         other => Err(format!("no handler for job kind `{other}`")),
     }
 }
@@ -288,6 +297,10 @@ mod tests {
     use super::*;
     use crate::db::open_in_memory;
     use chrono::TimeZone;
+
+    fn offline_llm() -> LlmClient {
+        LlmClient::new(crate::llm::LlmConfig::from_lookup(|_| None))
+    }
 
     fn t0() -> DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 12, 3, 12, 0, 0).unwrap()
@@ -426,7 +439,7 @@ mod tests {
         assert!(!ensure_daily_sweep(&conn, "2026-12-03", secs(1)).unwrap());
         let job = claim(&conn, secs(2)).unwrap().unwrap();
         assert_eq!(job.kind, DAILY_SWEEP);
-        run(&mut conn, &job, secs(2)).unwrap();
+        run(&mut conn, &job, &offline_llm(), secs(2)).unwrap();
         complete(&conn, &job, secs(2)).unwrap();
 
         assert_eq!(
@@ -459,6 +472,6 @@ mod tests {
         let mut conn = open_in_memory().unwrap();
         enqueue(&conn, "nope", "x", &json!({}), Mode::Once, t0()).unwrap();
         let job = claim(&conn, secs(2)).unwrap().unwrap();
-        assert!(run(&mut conn, &job, secs(2)).is_err());
+        assert!(run(&mut conn, &job, &offline_llm(), secs(2)).is_err());
     }
 }

@@ -6,9 +6,6 @@
 //! back to local rules. Only topic names, problem ids and titles are ever
 //! sent; notes never leave the machine.
 
-// The first handler (`classify_problem`) lands in the next commit.
-#![cfg_attr(not(test), allow(dead_code))]
-
 pub mod config;
 pub mod prompt;
 

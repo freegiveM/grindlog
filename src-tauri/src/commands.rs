@@ -61,6 +61,9 @@ fn stats_dirty(conn: &Connection) {
     if let Err(e) = jobs::stats_dirty(conn, chrono::Utc::now()) {
         eprintln!("grindlog: enqueue refresh_stats: {e}");
     }
+    if let Err(e) = services::patterns::enqueue_missing(conn, chrono::Utc::now()) {
+        eprintln!("grindlog: enqueue classify_problem: {e}");
+    }
 }
 
 #[tauri::command]

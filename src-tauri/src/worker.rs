@@ -6,6 +6,7 @@
 //! foreground connection.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
@@ -15,6 +16,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::db;
 use crate::error::AppResult;
+use crate::llm::LlmClient;
 use crate::services::{self, jobs};
 
 /// Frontend event: derived insight data changed; refresh silently.
@@ -35,7 +37,7 @@ impl JobsWake {
     }
 }
 
-pub fn spawn(app: AppHandle, db_file: PathBuf, wake: Receiver<()>) {
+pub fn spawn(app: AppHandle, db_file: PathBuf, wake: Receiver<()>, llm: Arc<LlmClient>) {
     let spawned = std::thread::Builder::new()
         .name("grindlog-jobs".into())
         .spawn(move || {
@@ -50,7 +52,7 @@ pub fn spawn(app: AppHandle, db_file: PathBuf, wake: Receiver<()>) {
             loop {
                 log(services::today(&conn)
                     .and_then(|day| jobs::ensure_daily_sweep(&conn, &day, Utc::now())));
-                if drain(&mut conn) {
+                if drain(&mut conn, &llm) {
                     let _ = app.emit(INSIGHTS_UPDATED_EVENT, ());
                 }
                 let wait = match jobs::next_due(&conn) {
@@ -74,7 +76,7 @@ pub fn spawn(app: AppHandle, db_file: PathBuf, wake: Receiver<()>) {
 }
 
 /// Run every due job; returns whether any ran.
-fn drain(conn: &mut Connection) -> bool {
+fn drain(conn: &mut Connection, llm: &LlmClient) -> bool {
     let mut ran = false;
     loop {
         let job = match jobs::claim(conn, Utc::now()) {
@@ -86,7 +88,7 @@ fn drain(conn: &mut Connection) -> bool {
             }
         };
         ran = true;
-        let recorded = match jobs::run(conn, &job, Utc::now()) {
+        let recorded = match jobs::run(conn, &job, llm, Utc::now()) {
             Ok(()) => jobs::complete(conn, &job, Utc::now()),
             Err(e) => {
                 eprintln!("grindlog: job {} ({}) failed: {e}", job.id, job.kind);
