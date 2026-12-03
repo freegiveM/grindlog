@@ -8,6 +8,7 @@ pub mod history;
 pub mod insights;
 pub mod jobs;
 pub mod lists;
+pub mod normalize;
 pub mod patterns;
 pub mod reminder;
 pub mod reviews;

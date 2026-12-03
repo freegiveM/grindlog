@@ -263,6 +263,7 @@ fn sweep(conn: &mut Connection, day: &str, now: DateTime<Utc>) -> AppResult<()> 
     enqueue(&tx, REFRESH_STATS, "", &json!({}), Mode::Repeat, now)?;
     // Backfill problems practised before classification existed.
     super::patterns::enqueue_missing(&tx, now)?;
+    super::normalize::enqueue_missing(&tx, now)?;
     db::set_meta(&tx, LAST_SWEEP_KEY, day)?;
     tx.commit()?;
     Ok(())
@@ -289,6 +290,12 @@ pub fn run(
             .map_err(|e| e.to_string()),
         super::patterns::CLASSIFY_PROBLEM => {
             super::patterns::run(conn, &job.payload, llm, now)?;
+            stats_dirty(conn, now)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        }
+        super::normalize::NORMALIZE_TOPIC => {
+            super::normalize::run(conn, &job.payload, llm, now)?;
             stats_dirty(conn, now)
                 .map(|_| ())
                 .map_err(|e| e.to_string())

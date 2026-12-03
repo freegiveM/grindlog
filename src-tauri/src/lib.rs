@@ -39,6 +39,7 @@ pub fn run() {
             }
             let worker_db = db_file.clone();
             let llm_config = llm::LlmConfig::load(app.path().app_config_dir().ok().as_deref());
+            services::normalize::install(app.path().app_config_dir().ok().as_deref());
             let llm_client = Arc::new(llm::LlmClient::new(llm_config));
             app.manage(llm_client.clone());
             app.manage(commands::Db(Mutex::new(conn)));

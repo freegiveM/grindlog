@@ -52,6 +52,16 @@ pub fn lc_classify() -> &'static Prompt {
     })
 }
 
+const BAGU_NORMALIZE_SRC: &str = include_str!("../../../docs/prompts/bagu-normalize.v1.md");
+
+pub fn bagu_normalize() -> &'static Prompt {
+    static P: OnceLock<Prompt> = OnceLock::new();
+    P.get_or_init(|| {
+        Prompt::parse("bagu-normalize.v1", BAGU_NORMALIZE_SRC)
+            .expect("bagu-normalize.v1.md must have System and User blocks")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

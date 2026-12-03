@@ -64,6 +64,9 @@ fn stats_dirty(conn: &Connection) {
     if let Err(e) = services::patterns::enqueue_missing(conn, chrono::Utc::now()) {
         eprintln!("grindlog: enqueue classify_problem: {e}");
     }
+    if let Err(e) = services::normalize::enqueue_missing(conn, chrono::Utc::now()) {
+        eprintln!("grindlog: enqueue normalize_topic: {e}");
+    }
 }
 
 #[tauri::command]
