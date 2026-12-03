@@ -44,11 +44,19 @@
 
 设计见 [洞察与后台整理](insights.md)。
 
-- ⬜ 后台任务队列：`jobs` 表、worker、退避重试、`insights://updated` 事件
-- ⬜ 每日首次启动 `daily_sweep`
+- ✅ 后台任务队列：`jobs` 表、worker、退避重试、`insights://updated` 事件
+- ✅ 每日首次启动 `daily_sweep`
 - ⬜ 八股主题规范化：本地清洗、词典、别名、相似候选、LLM 判定、护栏
 - ⬜ 力扣解法分类：离线题库标签映射 + LLM 兜底
-- ⬜ LLM 客户端与 `.env` 配置（默认 DeepSeek）
+- ✅ LLM 客户端与 `.env` 配置（默认 DeepSeek）
 - ⬜ `topic_stats` 时间衰减统计
 - ⬜ 星图页：星空背景、d3-force 物理、拖动、击打粒子、详情侧栏
 - ⬜ 合并建议、整理日志查看与撤销
+
+## 后续（未排期）
+
+接口预留见 [扩展点设计](extensibility.md)。
+
+- ⬜ 星图风格切换：`GalaxyTheme` 注册表，夜空为第一个内置主题
+- ⬜ 八股场景题与卡片问答
+- ⬜ 知识包：卡片集打包导入导出，支持社区维护与第三方分发

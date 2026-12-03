@@ -344,3 +344,15 @@ pub fn import_data(
     }
     Ok(summary)
 }
+
+/// Read-only LLM status for the settings page; never includes the API key.
+#[tauri::command]
+pub fn llm_status(
+    db: State<Db>,
+    llm: State<std::sync::Arc<crate::llm::LlmClient>>,
+) -> AppResult<crate::llm::LlmStatus> {
+    db.with(|c| {
+        let day = services::today(c)?;
+        Ok(llm.config().status(crate::llm::calls_today(c, &day)?))
+    })
+}

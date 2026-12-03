@@ -3,11 +3,12 @@ mod day;
 mod db;
 mod desktop;
 mod error;
+mod llm;
 mod services;
 mod worker;
 
-use std::sync::Mutex;
 use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
 
 use tauri::Manager;
 
@@ -37,6 +38,8 @@ pub fn run() {
                 eprintln!("grindlog: daily backup failed: {e}");
             }
             let worker_db = db_file.clone();
+            let llm_config = llm::LlmConfig::load(app.path().app_config_dir().ok().as_deref());
+            app.manage(Arc::new(llm::LlmClient::new(llm_config)));
             app.manage(commands::Db(Mutex::new(conn)));
             app.manage(commands::AppPaths {
                 db_file,
@@ -58,6 +61,7 @@ pub fn run() {
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::today,
+            commands::llm_status,
             commands::list_tasks,
             commands::add_task,
             commands::update_task,

@@ -167,6 +167,17 @@ export interface Settings {
 
 export type SettingsPatch = Partial<Omit<Settings, 'lastBackupAt'>>;
 
+export type LlmState = 'disabled' | 'unconfigured' | 'ready';
+
+/** Read-only, from environment / .env; never contains the API key. */
+export interface LlmStatus {
+  state: LlmState;
+  baseUrl: string;
+  model: string;
+  maxCallsPerDay: number;
+  callsToday: number;
+}
+
 /** Desktop only. */
 export interface AppInfo {
   version: string;
@@ -246,6 +257,8 @@ export interface SettingsRepository {
   info(): Promise<AppInfo | null>;
   /** Sends a sample notification; desktop only. */
   testReminder(): Promise<void>;
+  /** `null` in the browser preview, which never calls an LLM. */
+  llmStatus(): Promise<LlmStatus | null>;
 }
 
 /** Backups and file transfer; desktop only except `backups`. */
