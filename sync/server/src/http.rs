@@ -4,6 +4,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -85,6 +86,16 @@ where
     .map_err(ApiError::from)
 }
 
+/// Defer a JSON body rejection so handlers can authenticate first; otherwise
+/// unauthenticated callers would learn the body schema from 422 messages.
+fn deferred_body<T>(r: Result<Json<T>, JsonRejection>) -> store::Result<T> {
+    match r {
+        Ok(Json(v)) => Ok(v),
+        Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => Err(StoreError::TooLarge),
+        Err(_) => Err(StoreError::BadRequest("invalid request body".into())),
+    }
+}
+
 fn bearer(h: &HeaderMap) -> Option<String> {
     h.get(header::AUTHORIZATION)?
         .to_str()
@@ -149,11 +160,13 @@ async fn get_key(State(st): State<AppState>, headers: HeaderMap) -> ApiResult<Va
 async fn put_key(
     State(st): State<AppState>,
     headers: HeaderMap,
-    Json(req): Json<PutVaultKeyRequest>,
+    payload: Result<Json<PutVaultKeyRequest>, JsonRejection>,
 ) -> ApiResult<VaultKeyResponse> {
     let (token, ip) = (bearer(&headers), real_ip(&headers));
+    let req = deferred_body(payload);
     call(&st, move |s| {
         let sess = s.auth(token.as_deref(), ip.as_deref())?;
+        let req = req?;
         let envelope_version =
             s.put_envelope(&sess, &req.key_envelope, req.base_version, ip.as_deref())?;
         Ok(VaultKeyResponse {
@@ -182,11 +195,13 @@ async fn pairing(State(st): State<AppState>, headers: HeaderMap) -> ApiResult<Pa
 async fn push(
     State(st): State<AppState>,
     headers: HeaderMap,
-    Json(req): Json<PushRequest>,
+    payload: Result<Json<PushRequest>, JsonRejection>,
 ) -> ApiResult<PushResponse> {
     let (token, ip) = (bearer(&headers), real_ip(&headers));
+    let req = deferred_body(payload);
     call(&st, move |s| {
         let sess = s.auth(token.as_deref(), ip.as_deref())?;
+        let req = req?;
         let results = s.push(&sess, &req.rows, ip.as_deref())?;
         Ok(PushResponse { results })
     })
@@ -410,5 +425,32 @@ mod tests {
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         let (st, _) = send(&app, "GET", "/v1/pull?since=-1", Some(&a.token), None).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn authenticates_before_parsing_bodies() {
+        let state = AppState::new(Store::open_in_memory().unwrap());
+        let (_, code) = state.store.lock().unwrap().create_vault().unwrap();
+        let app = router(state);
+        let enroll = json!({"code": code, "device_name": "desk"});
+        let (st, v) = send(&app, "POST", "/v1/enroll", None, Some(enroll)).await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+        let a: EnrollResponse = serde_json::from_value(v).unwrap();
+
+        let bad = json!({"nope": 1});
+        let huge = json!({"rows": "a".repeat(BODY_LIMIT + 1)});
+        for (method, uri) in [("POST", "/v1/push"), ("PUT", "/v1/vault/key")] {
+            for body in [bad.clone(), huge.clone()] {
+                let (st, v) = send(&app, method, uri, None, Some(body.clone())).await;
+                assert_eq!(st, StatusCode::UNAUTHORIZED, "{uri} no token: {v}");
+                let (st, _) = send(&app, method, uri, Some("forged"), Some(body)).await;
+                assert_eq!(st, StatusCode::UNAUTHORIZED, "{uri} forged token");
+            }
+            let (st, v) = send(&app, method, uri, Some(&a.token), Some(bad.clone())).await;
+            assert_eq!(st, StatusCode::BAD_REQUEST, "{uri}: {v}");
+            assert_eq!(v, json!({"error": "invalid request body"}));
+            let (st, _) = send(&app, method, uri, Some(&a.token), Some(huge.clone())).await;
+            assert_eq!(st, StatusCode::PAYLOAD_TOO_LARGE, "{uri} oversized");
+        }
     }
 }
