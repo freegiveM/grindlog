@@ -1,0 +1,22 @@
+[package]
+name = "grindlog-sync-proto"
+version = "0.1.0"
+description = "Grindlog sync protocol: wire types, end-to-end row encryption and version clocks"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+argon2 = "0.5"
+base64 = "0.22"
+chacha20poly1305 = "0.10"
+flate2 = "1"
+getrandom = "0.2"
+hkdf = "0.12"
+hmac = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+zeroize = { version = "1", features = ["derive"] }

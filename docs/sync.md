@@ -93,14 +93,14 @@
 ```
 
 - 修改口令只需要重新包裹 VK，不用重新加密数据
-- 开启同步时显示一次**恢复码**（VK 的 Base32 编码，分组展示），口令忘了可以用它恢复。口令和恢复码都丢了，服务器上的数据就无法解密，但每台设备本地的数据不受影响
+- 开启同步时显示一次**恢复码**（VK 加 2 字节校验的 Crockford Base32 编码，5 个字符一组；不分大小写，O/I/L 按 0/1/1 读，输错一位能被发现），口令忘了可以用它恢复。口令和恢复码都丢了，服务器上的数据就无法解密，但每台设备本地的数据不受影响
 - 本机把 VK 和设备令牌存在 Windows 凭据管理器（`keyring` crate），不写进数据库和配置文件
 
 ### 行加密
 
 - 行 id：`rid = HMAC-SHA256(K_id, entity ‖ 0x00 ‖ key)` 取前 16 字节。服务器无法从 rid 推出题号或 UUIDv7 里的时间
 - 正文：`{ entity, key, version, deleted, data }` 的 JSON，压缩后补齐到 256 字节的整数倍，减少长度泄露
-- 加密：XChaCha20-Poly1305，随机 24 字节 nonce，`AAD = "grindlog-sync/v1" ‖ vault_id ‖ rid`
+- 加密：XChaCha20-Poly1305，随机 24 字节 nonce，密文为 `0x01 ‖ nonce ‖ AEAD 输出`，`AAD = "grindlog-sync/v1/row\0" ‖ 0x01 ‖ rid ‖ vault_id`
   - 密文被挪到别的 rid 或别的 vault 下，解密会失败
   - 服务器回放旧密文时，客户端解出的 version 不比本地新，直接丢弃
 - 服务器能看到的只有：rid、序号、密文长度（已补齐）、写入时间和来源设备
@@ -138,7 +138,7 @@
 | `GET /v1/vault/key` | 读取 key_envelope |
 | `PUT /v1/vault/key` | 修改口令后上传新 envelope，带 `base_version` 防止覆盖 |
 | `POST /v1/pairing` | 生成配对码 |
-| `POST /v1/push` | `{rows: [{rid, base_seq, ct}]}` → 每行返回 `{rid, seq}` 或 `{rid, conflict, current_seq}` |
+| `POST /v1/push` | `{rows: [{rid, base_seq, ct}]}` → `{results: [...]}`，每行为 `{status: "stored", rid, seq}` 或 `{status: "conflict", rid, current_seq}` |
 | `GET /v1/pull?since=&limit=` | 返回 `seq > since` 的行，按 seq 升序，带 `next` 与 `more` |
 | `GET /healthz` | 存活与数据库检查，不需要认证 |
 
