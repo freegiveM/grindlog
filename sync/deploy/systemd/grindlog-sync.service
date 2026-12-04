@@ -1,0 +1,45 @@
+[Unit]
+Description=Grindlog end-to-end encrypted sync server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=grindlog-sync
+Group=grindlog-sync
+Environment=GRINDLOG_SYNC_DB=/var/lib/grindlog-sync/sync.db
+Environment=GRINDLOG_SYNC_LISTEN=127.0.0.1:8787
+Environment=RUST_LOG=info
+ExecStart=/usr/local/bin/grindlog-sync serve
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+ReadWritePaths=/var/lib/grindlog-sync
+UMask=0077
+MemoryMax=256M
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

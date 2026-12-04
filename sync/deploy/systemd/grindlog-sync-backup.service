@@ -1,0 +1,16 @@
+[Unit]
+Description=Grindlog sync nightly online backup
+
+[Service]
+Type=oneshot
+User=grindlog-sync
+Group=grindlog-sync
+Environment=GRINDLOG_SYNC_DB=/var/lib/grindlog-sync/sync.db
+ExecStart=/usr/local/bin/grindlog-sync backup --keep 14
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ReadWritePaths=/var/lib/grindlog-sync
+UMask=0077

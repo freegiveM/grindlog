@@ -168,6 +168,8 @@
 
 ## 服务端
 
+部署模板与步骤见 [`sync/deploy/README.md`](../sync/deploy/README.md)，模板只含占位符，真实域名和凭据不进仓库。
+
 ### 存储（`sync.db`，WAL，`synchronous=NORMAL`）
 
 | 表 | 字段 |
