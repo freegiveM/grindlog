@@ -8,7 +8,7 @@
 
 ## 功能概览
 
-当前版本（M3 首版 + M4 打磨）已提供：
+当前版本（v0.2.0）已提供：
 
 - **今日**：分「力扣」「八股」两栏规划当天任务，勾选完成即自动打卡
 - **快速打卡**：一行文字记一条，如 `206 二刷 15min 独立 头插法`，回车前预览解析结果
@@ -34,7 +34,7 @@
 - **星图**：星空背景下按学习频率显示主题星球，可拖动、点击有粒子特效
 - **后台整理**：八股主题规范化、力扣解法分类，异步执行不影响保存（LLM 可选）
 
-完整范围与里程碑见 [docs/roadmap.md](docs/roadmap.md)。
+各版本计划见 [docs/roadmap.md](docs/roadmap.md)。
 
 ## Quick Start
 
@@ -116,7 +116,7 @@ cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 .
 ├── src/                    # 前端（React + TS）
 │   ├── app/                # 应用外壳与路由表
-│   ├── pages/              # 页面：今日、历史、复习、题单、统计、设置（星图待实现）
+│   ├── pages/              # 页面：今日、历史、复习、题单、统计、设置
 │   ├── features/           # tasks / quick / history / reviews / lists / stats 各功能组件与逻辑
 │   ├── components/         # 通用 UI 组件（Icon、Segmented）
 │   ├── repository/         # 数据访问接口及 tauri / mock 实现

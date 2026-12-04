@@ -30,7 +30,7 @@
 - 洞察设计文档：星图页、后台异步整理、八股主题规范化、力扣解法分类
 - LLM 提示词模板：`bagu-normalize` v1、`lc-classify` v1
 - `.env.example`：LLM 服务配置示例（默认 DeepSeek）
-- M1 工程骨架：Tauri 2 + React 19 + TypeScript + Vite，ESLint / Prettier / vitest / rustfmt / clippy
+- 工程骨架：Tauri 2 + React 19 + TypeScript + Vite，ESLint / Prettier / vitest / rustfmt / clippy
 - SQLite 存储（WAL、外键）、嵌入式迁移框架与 schema v1
 - 逻辑日期与日切（默认 04:00）
 - Repository 接口及 Tauri / Mock 两种实现

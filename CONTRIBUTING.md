@@ -59,7 +59,7 @@ docs(data-model): describe attempts table
 
 ## 代码风格
 
-- 前端：ESLint + Prettier（M1 引入）
+- 前端：ESLint + Prettier
 - Rust：`cargo fmt`、`cargo clippy -- -D warnings`
 - 提交前确保格式化与静态检查通过。
 

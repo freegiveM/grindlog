@@ -1,6 +1,6 @@
 # 数据模型
 
-> 当前 schema 版本：v1（草案，M1 落地时以迁移脚本为准）
+> 当前 schema 版本：v4，以 `src-tauri/migrations/` 中的迁移脚本为准
 
 ## 设计原则
 
