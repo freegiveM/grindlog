@@ -129,9 +129,11 @@ async fn enroll(
     Json(req): Json<EnrollRequest>,
 ) -> ApiResult<EnrollResponse> {
     let ip = real_ip(&headers);
-    call(&st, move |s| s.enroll(&req.code, &req.device_name, ip.as_deref()))
-        .await
-        .map(Json)
+    call(&st, move |s| {
+        s.enroll(&req.code, &req.device_name, ip.as_deref())
+    })
+    .await
+    .map(Json)
 }
 
 async fn get_key(State(st): State<AppState>, headers: HeaderMap) -> ApiResult<VaultKeyResponse> {
@@ -326,7 +328,14 @@ mod tests {
         };
         let env = KeyEnvelope::seal(&vk, PASS, &vault_id, fast).unwrap();
         let put = json!({"key_envelope": env, "base_version": 0});
-        let (st, v) = send(&app, "PUT", "/v1/vault/key", Some(&a.token), Some(put.clone())).await;
+        let (st, v) = send(
+            &app,
+            "PUT",
+            "/v1/vault/key",
+            Some(&a.token),
+            Some(put.clone()),
+        )
+        .await;
         assert_eq!(st, StatusCode::OK, "{v}");
         assert_eq!(v["envelope_version"], 1);
         let (st, _) = send(&app, "PUT", "/v1/vault/key", Some(&a.token), Some(put)).await;
@@ -358,7 +367,10 @@ mod tests {
         .await;
         assert_eq!(st, StatusCode::OK, "{v}");
         let r: PushResponse = serde_json::from_value(v).unwrap();
-        assert!(matches!(r.results.as_slice(), [PushOutcome::Stored { seq: 1, .. }]));
+        assert!(matches!(
+            r.results.as_slice(),
+            [PushOutcome::Stored { seq: 1, .. }]
+        ));
 
         // second device joins by pairing code and decrypts the row
         let (st, v) = send(&app, "POST", "/v1/pairing", Some(&a.token), None).await;
@@ -382,7 +394,12 @@ mod tests {
         let pulled: PullResponse = serde_json::from_value(v).unwrap();
         assert_eq!((pulled.rows.len(), pulled.next, pulled.more), (1, 1, false));
         let row = &pulled.rows[0];
-        assert_eq!(vk_b.row_keys().open(&b.vault_id, &row.rid.0, &row.ct.0).unwrap(), body);
+        assert_eq!(
+            vk_b.row_keys()
+                .open(&b.vault_id, &row.rid.0, &row.ct.0)
+                .unwrap(),
+            body
+        );
 
         // auth failures
         let (st, v) = send(&app, "GET", "/v1/pull", None, None).await;

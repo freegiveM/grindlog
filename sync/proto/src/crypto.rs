@@ -94,7 +94,8 @@ impl VaultKey {
     /// Accepts any case, spaces or dashes, and O/I/L typed for 0/1/1.
     pub fn from_recovery_code(code: &str) -> Result<Self> {
         let data = Zeroizing::new(
-            base32_decode(code).ok_or_else(|| invalid("recovery code contains invalid characters"))?,
+            base32_decode(code)
+                .ok_or_else(|| invalid("recovery code contains invalid characters"))?,
         );
         if data.len() != KEY_LEN + CHECK_LEN {
             return Err(invalid("recovery code has the wrong length"));
@@ -440,12 +441,18 @@ mod tests {
         let code = vk.recovery_code();
         assert_eq!(code.len(), 55 + 10, "{code}");
         let loose = code.to_lowercase().replace('-', " ");
-        assert_eq!(VaultKey::from_recovery_code(&loose).unwrap().as_bytes(), vk.as_bytes());
+        assert_eq!(
+            VaultKey::from_recovery_code(&loose).unwrap().as_bytes(),
+            vk.as_bytes()
+        );
 
         let fixed = VaultKey::from_bytes([7; KEY_LEN]);
         let code = fixed.recovery_code();
         let lookalike = code.replace('0', "O").replace('1', "l");
-        assert_eq!(VaultKey::from_recovery_code(&lookalike).unwrap().as_bytes(), fixed.as_bytes());
+        assert_eq!(
+            VaultKey::from_recovery_code(&lookalike).unwrap().as_bytes(),
+            fixed.as_bytes()
+        );
         let mut chars: Vec<char> = code.chars().collect();
         chars[0] = if chars[0] == 'A' { 'B' } else { 'A' };
         let typo: String = chars.into_iter().collect();
@@ -460,7 +467,10 @@ mod tests {
         let env = KeyEnvelope::seal(&vk, PASS, "vault-a", FAST).unwrap();
         let env: KeyEnvelope = serde_json::from_str(&serde_json::to_string(&env).unwrap()).unwrap();
         assert_eq!(env.open(PASS, "vault-a").unwrap().as_bytes(), vk.as_bytes());
-        assert!(matches!(env.open("wrong", "vault-a"), Err(ProtoError::Unwrap)));
+        assert!(matches!(
+            env.open("wrong", "vault-a"),
+            Err(ProtoError::Unwrap)
+        ));
         assert!(env.open(PASS, "vault-b").is_err());
 
         let mut t = env.clone();
@@ -471,10 +481,16 @@ mod tests {
         assert!(t.open(PASS, "vault-a").is_err());
         let mut t = env.clone();
         t.kdf.m_kib = 1 << 22;
-        assert!(matches!(t.open(PASS, "vault-a"), Err(ProtoError::Invalid(_))));
+        assert!(matches!(
+            t.open(PASS, "vault-a"),
+            Err(ProtoError::Invalid(_))
+        ));
         let mut t = env;
         t.v = 2;
-        assert!(matches!(t.open(PASS, "vault-a"), Err(ProtoError::Unsupported(2))));
+        assert!(matches!(
+            t.open(PASS, "vault-a"),
+            Err(ProtoError::Unsupported(2))
+        ));
     }
 
     #[test]
@@ -492,18 +508,31 @@ mod tests {
         assert_eq!(rid, keys.rid("task", &b.key));
         assert!((ct.len() - ROW_OVERHEAD).is_multiple_of(PAD_BLOCK));
         assert_eq!(keys.open("vault-a", &rid, &ct).unwrap(), b);
-        assert_ne!(keys.seal("vault-a", &b).unwrap().1, ct, "fresh nonce each time");
+        assert_ne!(
+            keys.seal("vault-a", &b).unwrap().1,
+            ct,
+            "fresh nonce each time"
+        );
 
         assert!(keys.open("vault-b", &rid, &ct).is_err());
-        assert!(keys.open("vault-a", &keys.rid("task", "other"), &ct).is_err());
+        assert!(
+            keys.open("vault-a", &keys.rid("task", "other"), &ct)
+                .is_err()
+        );
         let stranger = VaultKey::from_bytes([4; KEY_LEN]).row_keys();
         assert!(stranger.open("vault-a", &rid, &ct).is_err());
         let mut bad = ct.clone();
         bad[40] ^= 1;
-        assert!(matches!(keys.open("vault-a", &rid, &bad), Err(ProtoError::Decrypt)));
+        assert!(matches!(
+            keys.open("vault-a", &rid, &bad),
+            Err(ProtoError::Decrypt)
+        ));
         let mut bad = ct;
         bad[0] = 9;
-        assert!(matches!(keys.open("vault-a", &rid, &bad), Err(ProtoError::Unsupported(9))));
+        assert!(matches!(
+            keys.open("vault-a", &rid, &bad),
+            Err(ProtoError::Unsupported(9))
+        ));
     }
 
     #[test]

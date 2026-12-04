@@ -42,7 +42,8 @@ impl FromStr for Version {
     fn from_str(s: &str) -> Result<Self> {
         let bad = || invalid(format!("bad version {s:?}"));
         let mut it = s.split('.');
-        let (Some(ms), Some(c), Some(n), None) = (it.next(), it.next(), it.next(), it.next()) else {
+        let (Some(ms), Some(c), Some(n), None) = (it.next(), it.next(), it.next(), it.next())
+        else {
             return Err(bad());
         };
         let digits = |x: &str, len: usize| x.len() == len && x.bytes().all(|b| b.is_ascii_digit());

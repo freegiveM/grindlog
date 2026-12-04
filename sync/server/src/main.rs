@@ -11,7 +11,11 @@ use tracing_subscriber::EnvFilter;
 type AnyResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Parser)]
-#[command(name = "grindlog-sync", version, about = "Grindlog end-to-end encrypted sync server")]
+#[command(
+    name = "grindlog-sync",
+    version,
+    about = "Grindlog end-to-end encrypted sync server"
+)]
 struct Cli {
     /// Server database path.
     #[arg(
@@ -111,7 +115,9 @@ fn run(cli: Cli) -> AnyResult<()> {
                 .build()?;
             rt.block_on(serve(AppState::new(store), listen))?;
         }
-        Cmd::Vault { cmd: VaultCmd::Create } => {
+        Cmd::Vault {
+            cmd: VaultCmd::Create,
+        } => {
             let (id, code) = Store::open(&cli.db)?.create_vault()?;
             println!("vault  {id}");
             println!("code   {code}");
@@ -124,16 +130,19 @@ fn run(cli: Cli) -> AnyResult<()> {
             println!("code   {code}");
             println!("single use, expires {}", when(Some(expires)));
         }
-        Cmd::Devices { cmd: DevicesCmd::List } => {
+        Cmd::Devices {
+            cmd: DevicesCmd::List,
+        } => {
             let devices = Store::open(&cli.db)?.devices()?;
             println!(
                 "{:<36}  {:<20}  {:<19}  {:<19}  STATUS",
                 "ID", "NAME", "CREATED", "LAST SEEN"
             );
             for d in devices {
-                let status = d
-                    .revoked_at
-                    .map_or_else(|| "active".to_string(), |t| format!("revoked {}", when(Some(t))));
+                let status = d.revoked_at.map_or_else(
+                    || "active".to_string(),
+                    |t| format!("revoked {}", when(Some(t))),
+                );
                 println!(
                     "{:<36}  {:<20}  {:<19}  {:<19}  {status}",
                     d.id,
@@ -173,11 +182,7 @@ fn run(cli: Cli) -> AnyResult<()> {
             let (target, dir) = match out {
                 Some(p) => (p, None),
                 None => {
-                    let dir = cli
-                        .db
-                        .parent()
-                        .unwrap_or(Path::new("."))
-                        .join("backups");
+                    let dir = cli.db.parent().unwrap_or(Path::new(".")).join("backups");
                     std::fs::create_dir_all(&dir)?;
                     let name = format!("sync-{}.db", Local::now().format("%Y%m%d-%H%M%S"));
                     (dir.join(name), Some(dir))
@@ -200,7 +205,11 @@ fn run(cli: Cli) -> AnyResult<()> {
             println!("rows            {}", s.rows);
             println!("ciphertext      {} KiB", s.ct_bytes / 1024);
             println!("database        {} KiB", s.db_bytes / 1024);
-            for d in store.devices()?.into_iter().filter(|d| d.revoked_at.is_none()) {
+            for d in store
+                .devices()?
+                .into_iter()
+                .filter(|d| d.revoked_at.is_none())
+            {
                 println!("  {:<20} last seen {}", d.name, when(d.last_seen_at));
             }
         }

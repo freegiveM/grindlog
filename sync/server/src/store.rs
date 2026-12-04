@@ -186,7 +186,13 @@ fn issue_code(
     conn.execute(
         "INSERT INTO enroll_codes (code_hash, vault_id, kind, created_by, expires_at)
          VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![sha_hex(&normalize_code(&code)), vault_id, kind, created_by, expires],
+        params![
+            sha_hex(&normalize_code(&code)),
+            vault_id,
+            kind,
+            created_by,
+            expires
+        ],
     )?;
     Ok((code, expires))
 }
@@ -313,7 +319,16 @@ impl Store {
         if let Err(e) = self.conn.execute(
             "INSERT INTO audit_log (ts, vault_id, device_id, action, rows, bytes, ip, status)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![now_ms(), vault, device, action, rows as i64, bytes as i64, ip, status],
+            params![
+                now_ms(),
+                vault,
+                device,
+                action,
+                rows as i64,
+                bytes as i64,
+                ip,
+                status
+            ],
         ) {
             tracing::warn!(error = %e, action, "audit write failed");
         }
@@ -490,7 +505,14 @@ impl Store {
         )?;
         let (key_envelope, envelope_version) = envelope_of(&tx, &vault_id)?;
         tx.commit()?;
-        self.audit(Some(&vault_id), Some(&device_id), "enroll", (0, 0), ip, "ok");
+        self.audit(
+            Some(&vault_id),
+            Some(&device_id),
+            "enroll",
+            (0, 0),
+            ip,
+            "ok",
+        );
         Ok(EnrollResponse {
             device_id,
             token,
@@ -565,7 +587,14 @@ impl Store {
             }
             Ok(base_version + 1)
         })();
-        self.audit(Some(&s.vault_id), Some(&s.device_id), "put_key", (0, 0), ip, outcome(&r));
+        self.audit(
+            Some(&s.vault_id),
+            Some(&s.device_id),
+            "put_key",
+            (0, 0),
+            ip,
+            outcome(&r),
+        );
         r
     }
 
@@ -579,7 +608,14 @@ impl Store {
             }
             issue_code(&self.conn, &s.vault_id, "pairing", Some(&s.device_id), 2)
         })();
-        self.audit(Some(&s.vault_id), Some(&s.device_id), "pairing", (0, 0), ip, outcome(&r));
+        self.audit(
+            Some(&s.vault_id),
+            Some(&s.device_id),
+            "pairing",
+            (0, 0),
+            ip,
+            outcome(&r),
+        );
         r
     }
 
@@ -615,9 +651,8 @@ impl Store {
         )?;
         let mut out = Vec::with_capacity(rows.len());
         {
-            let mut current = tx.prepare_cached(
-                "SELECT seq FROM rows WHERE vault_id = ?1 AND rid = ?2",
-            )?;
+            let mut current =
+                tx.prepare_cached("SELECT seq FROM rows WHERE vault_id = ?1 AND rid = ?2")?;
             let mut upsert = tx.prepare_cached(
                 "INSERT INTO rows (vault_id, rid, seq, ct, size, device_id, updated_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
@@ -671,9 +706,19 @@ impl Store {
     ) -> Result<PullResponse> {
         let r = self.pull_inner(s, since, limit);
         let counts = r.as_ref().map_or((0, 0), |p| {
-            (p.rows.len(), p.rows.iter().map(|x| x.ct.0.len()).sum::<usize>())
+            (
+                p.rows.len(),
+                p.rows.iter().map(|x| x.ct.0.len()).sum::<usize>(),
+            )
         });
-        self.audit(Some(&s.vault_id), Some(&s.device_id), "pull", counts, ip, outcome(&r));
+        self.audit(
+            Some(&s.vault_id),
+            Some(&s.device_id),
+            "pull",
+            counts,
+            ip,
+            outcome(&r),
+        );
         r
     }
 
@@ -740,16 +785,34 @@ mod tests {
         assert_eq!(e.vault_id, vault);
         assert!(e.key_envelope.is_none());
         assert_eq!(e.envelope_version, 0);
-        assert!(matches!(s.enroll(&code, "again", None), Err(StoreError::Unauthorized)));
+        assert!(matches!(
+            s.enroll(&code, "again", None),
+            Err(StoreError::Unauthorized)
+        ));
 
         let (late, _) = s.issue_enroll_code(&vault).unwrap();
         s.conn
-            .execute("UPDATE enroll_codes SET expires_at = 0 WHERE used_at IS NULL", [])
+            .execute(
+                "UPDATE enroll_codes SET expires_at = 0 WHERE used_at IS NULL",
+                [],
+            )
             .unwrap();
-        assert!(matches!(s.enroll(&late, "late", None), Err(StoreError::Unauthorized)));
-        assert!(matches!(s.enroll("nope", "x", None), Err(StoreError::Unauthorized)));
-        assert!(matches!(s.enroll(&code, "  ", None), Err(StoreError::BadRequest(_))));
-        assert!(matches!(s.issue_enroll_code("missing"), Err(StoreError::NotFound(_))));
+        assert!(matches!(
+            s.enroll(&late, "late", None),
+            Err(StoreError::Unauthorized)
+        ));
+        assert!(matches!(
+            s.enroll("nope", "x", None),
+            Err(StoreError::Unauthorized)
+        ));
+        assert!(matches!(
+            s.enroll(&code, "  ", None),
+            Err(StoreError::BadRequest(_))
+        ));
+        assert!(matches!(
+            s.issue_enroll_code("missing"),
+            Err(StoreError::NotFound(_))
+        ));
 
         let names: Vec<String> = s.devices().unwrap().into_iter().map(|d| d.name).collect();
         assert_eq!(names, ["desk"]);
@@ -771,10 +834,16 @@ mod tests {
         let (e, sess) = device(&mut s);
         assert_eq!(sess.device_id, e.device_id);
         assert!(matches!(s.auth(None, None), Err(StoreError::Unauthorized)));
-        assert!(matches!(s.auth(Some("forged"), None), Err(StoreError::Unauthorized)));
+        assert!(matches!(
+            s.auth(Some("forged"), None),
+            Err(StoreError::Unauthorized)
+        ));
         assert!(s.revoke(&e.device_id).unwrap());
         assert!(!s.revoke(&e.device_id).unwrap());
-        assert!(matches!(s.auth(Some(&e.token), None), Err(StoreError::Unauthorized)));
+        assert!(matches!(
+            s.auth(Some(&e.token), None),
+            Err(StoreError::Unauthorized)
+        ));
 
         let log: Vec<(String, String)> = s
             .audit_tail(20)
@@ -783,14 +852,20 @@ mod tests {
             .map(|a| (a.action, a.status))
             .collect();
         assert!(log.contains(&("revoke".into(), "ok".into())), "{log:?}");
-        assert!(log.contains(&("auth".into(), "unauthorized".into())), "{log:?}");
+        assert!(
+            log.contains(&("auth".into(), "unauthorized".into())),
+            "{log:?}"
+        );
     }
 
     #[test]
     fn envelope_updates_need_the_current_version_and_gate_pairing() {
         let mut s = store();
         let (_, sess) = device(&mut s);
-        assert!(matches!(s.pairing(&sess, None), Err(StoreError::Conflict(_))));
+        assert!(matches!(
+            s.pairing(&sess, None),
+            Err(StoreError::Conflict(_))
+        ));
 
         let fast = KdfParams {
             m_kib: 64,
@@ -829,7 +904,9 @@ mod tests {
             .collect();
         assert_eq!(seqs, [1, 2, 3]);
 
-        let res = s.push(&a, &[row(1, 0), row(2, 2), row(1, 1)], None).unwrap();
+        let res = s
+            .push(&a, &[row(1, 0), row(2, 2), row(1, 1)], None)
+            .unwrap();
         assert_eq!(
             res,
             [
@@ -882,12 +959,21 @@ mod tests {
         let mut negative = row(1, 0);
         negative.base_seq = -1;
         for r in [short_rid, odd_ct, negative] {
-            assert!(matches!(s.push(&a, &[r], None), Err(StoreError::BadRequest(_))));
+            assert!(matches!(
+                s.push(&a, &[r], None),
+                Err(StoreError::BadRequest(_))
+            ));
         }
         let many: Vec<PushRow> = (0..=MAX_PUSH_ROWS).map(|i| row(i as u8, 0)).collect();
         assert!(matches!(s.push(&a, &many, None), Err(StoreError::TooLarge)));
-        assert!(matches!(s.pull(&a, -1, None, None), Err(StoreError::BadRequest(_))));
-        assert!(s.pull(&a, 0, None, None).unwrap().rows.is_empty(), "nothing stored");
+        assert!(matches!(
+            s.pull(&a, -1, None, None),
+            Err(StoreError::BadRequest(_))
+        ));
+        assert!(
+            s.pull(&a, 0, None, None).unwrap().rows.is_empty(),
+            "nothing stored"
+        );
     }
 
     #[test]
@@ -896,7 +982,9 @@ mod tests {
         let (_, a) = device(&mut s);
         s.push(&a, &[row(1, 0)], None).unwrap();
         s.conn.execute("UPDATE audit_log SET ts = 0", []).unwrap();
-        s.conn.execute("UPDATE enroll_codes SET expires_at = 0", []).unwrap();
+        s.conn
+            .execute("UPDATE enroll_codes SET expires_at = 0", [])
+            .unwrap();
         let (audit, codes) = s.housekeeping().unwrap();
         assert!(audit >= 2, "{audit}");
         assert_eq!(codes, 1);
