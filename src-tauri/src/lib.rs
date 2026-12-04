@@ -5,6 +5,9 @@ mod desktop;
 mod error;
 mod llm;
 mod services;
+// Wired into the app by the sync engine in the next step.
+#[allow(dead_code)]
+mod sync;
 mod worker;
 
 use std::sync::mpsc;
