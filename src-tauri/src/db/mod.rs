@@ -1,6 +1,8 @@
 //! SQLite connection setup and schema migrations.
 
 pub(crate) mod migrations;
+#[cfg(test)]
+mod sync_triggers;
 
 use std::ffi::OsString;
 use std::fs;
