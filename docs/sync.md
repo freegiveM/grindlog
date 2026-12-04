@@ -125,6 +125,7 @@
 - **第一台设备**：在服务器上执行 `grindlog-sync vault create`，得到一次性注册码（10 分钟有效）。桌面端填入服务器地址和注册码，设置同步口令，生成 VK 并上传 key_envelope
 - **后续设备**：在已登录的设备上点「添加设备」，生成 8 位配对码（10 分钟、仅一次）。新设备用配对码换取自己的令牌和 key_envelope，再输入口令在本地解出 VK
 - **令牌**：32 字节随机数，以 `Authorization: Bearer` 发送；服务器只存 SHA-256 哈希
+- **设备 id**：服务器生成的随机 UUIDv4。HLC 用它的前 8 位十六进制作节点号，所以不能用 UUIDv7（前 8 位是时间戳，几乎同时注册的设备会撞号）
 - **吊销**：`grindlog-sync devices revoke <id>`，立即生效
 - 没有公开注册接口，注册码和配对码也只存哈希
 
@@ -177,7 +178,8 @@
 
 - 索引 `rows(vault_id, seq)`：拉取是一次索引范围扫描
 - 每行只保留最新版本，存储量约等于本地数据量的密文大小
-- 单写连接 + 读连接池，`busy_timeout = 5s`
+- 单个连接加互斥锁，SQLite 操作放在阻塞线程池里执行，`busy_timeout = 5s`。个人使用的并发量足够，以后需要再换成读连接池
+- 注册码 16 位、配对码 8 位（Crockford Base32），10 分钟有效、只能用一次，只存 SHA-256
 
 ### 安全
 
@@ -193,6 +195,7 @@
 |---|---|
 | `grindlog-sync serve` | 启动服务（systemd 调用） |
 | `grindlog-sync vault create` | 新建 vault 并生成注册码 |
+| `grindlog-sync vault code <vault_id>` | 为已有 vault 重新生成注册码（所有设备都丢了时用） |
 | `grindlog-sync devices list / revoke <id>` | 查看、吊销设备 |
 | `grindlog-sync audit tail [-n 50]` | 查看最近的访问记录 |
 | `grindlog-sync backup` | `VACUUM INTO` 生成在线备份 |

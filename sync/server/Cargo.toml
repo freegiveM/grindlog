@@ -1,0 +1,30 @@
+[package]
+name = "grindlog-sync-server"
+version = "0.1.0"
+description = "Self-hosted end-to-end encrypted sync server for Grindlog"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[[bin]]
+name = "grindlog-sync"
+path = "src/main.rs"
+
+[dependencies]
+grindlog-sync-proto = { path = "../proto" }
+axum = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive", "env"] }
+getrandom = "0.2"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
