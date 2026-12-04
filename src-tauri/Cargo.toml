@@ -2,7 +2,7 @@
 name = "grindlog"
 version = "0.2.0"
 description = "A lightweight offline desktop tracker for daily LeetCode and interview-prep study"
-authors = ["FreeGiveMob <zrvvv666@outlook.com>"]
+authors = ["freegiveM"]
 license = "MIT"
 edition = "2024"
 

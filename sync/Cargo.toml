@@ -5,7 +5,7 @@ members = ["proto", "server"]
 [workspace.package]
 edition = "2024"
 license = "MIT"
-authors = ["FreeGiveMob <zrvvv666@outlook.com>"]
+authors = ["freegiveM"]
 
 # Argon2 with 64 MiB is painfully slow unoptimised; keep debug builds and tests usable.
 [profile.dev.package.argon2]
