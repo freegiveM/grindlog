@@ -112,7 +112,11 @@ mod tests {
             .unwrap();
         assert_eq!(pending, 0);
         let capture: String = conn
-            .query_row("SELECT value FROM sync_local WHERE key = 'capture'", [], |r| r.get(0))
+            .query_row(
+                "SELECT value FROM sync_local WHERE key = 'capture'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(capture, "0");
     }

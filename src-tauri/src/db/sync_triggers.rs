@@ -107,8 +107,12 @@ fn list_item(c: &Connection, list_id: i64, problem_id: i64) {
 }
 
 fn uid_of(c: &Connection, table: &str, id: i64) -> String {
-    c.query_row(&format!("SELECT uid FROM {table} WHERE id = ?1"), [id], |r| r.get(0))
-        .unwrap()
+    c.query_row(
+        &format!("SELECT uid FROM {table} WHERE id = ?1"),
+        [id],
+        |r| r.get(0),
+    )
+    .unwrap()
 }
 
 fn assert_uuid_v7(u: &str) {
@@ -125,8 +129,14 @@ fn assert_uuid_v7(u: &str) {
     assert_eq!(b[14], b'7', "version nibble: {u}");
     assert!(b"89ab".contains(&b[19]), "variant nibble: {u}");
     let ms = u64::from_str_radix(&format!("{}{}", &u[0..8], &u[9..13]), 16).unwrap();
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
-    assert!(ms.abs_diff(now) < 60_000, "timestamp {ms} vs now {now}: {u}");
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64;
+    assert!(
+        ms.abs_diff(now) < 60_000,
+        "timestamp {ms} vs now {now}: {u}"
+    );
 }
 
 #[test]
@@ -232,7 +242,10 @@ fn writing_back_the_same_values_is_not_a_change() {
 
     c.execute("UPDATE tasks SET status = 'done' WHERE id = ?1", [t])
         .unwrap();
-    assert_eq!(outbox(&c), vec![e("task", &uid_of(&c, "tasks", t), "upsert")]);
+    assert_eq!(
+        outbox(&c),
+        vec![e("task", &uid_of(&c, "tasks", t), "upsert")]
+    );
 }
 
 #[test]
@@ -240,7 +253,8 @@ fn outbox_keeps_the_last_op_even_under_insert_or_ignore() {
     let c = db();
     capture(&c, true);
     let p = problem(&c, "9001");
-    c.execute("DELETE FROM problems WHERE id = ?1", [p]).unwrap();
+    c.execute("DELETE FROM problems WHERE id = ?1", [p])
+        .unwrap();
     assert_eq!(outbox(&c), vec![e("problem", "9001", "delete")]);
 
     c.execute(
@@ -278,7 +292,8 @@ fn cascaded_deletes_leave_tombstones() {
     assert_eq!(outbox(&c), want);
 
     clear(&c);
-    c.execute("DELETE FROM problem_lists WHERE id = ?1", [l]).unwrap();
+    c.execute("DELETE FROM problem_lists WHERE id = ?1", [l])
+        .unwrap();
     let got = outbox(&c);
     assert!(got.contains(&e("list", &lu, "delete")), "{got:?}");
     assert!(got.iter().all(|x| x.2 == "delete"), "{got:?}");
@@ -295,7 +310,10 @@ fn sync_keys_cannot_change() {
         ("UPDATE problems SET frontend_id = '9002' WHERE id = ?1", p),
         ("UPDATE topics SET subject = '集合框架' WHERE id = ?1", tp),
         ("UPDATE topics SET point = '' WHERE id = ?1", tp),
-        ("UPDATE topic_aliases SET alias_key = 'hashmap' WHERE topic_id = ?1", tp),
+        (
+            "UPDATE topic_aliases SET alias_key = 'hashmap' WHERE topic_id = ?1",
+            tp,
+        ),
         ("UPDATE tasks SET uid = 'x' WHERE id = ?1", t),
     ];
     for (sql, id) in rejected {
