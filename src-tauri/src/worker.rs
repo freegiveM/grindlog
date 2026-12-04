@@ -41,7 +41,7 @@ pub fn spawn(app: AppHandle, db_file: PathBuf, wake: Receiver<()>, llm: Arc<LlmC
     let spawned = std::thread::Builder::new()
         .name("grindlog-jobs".into())
         .spawn(move || {
-            let mut conn = match db::open(&db_file) {
+            let mut conn = match db::connect(&db_file) {
                 Ok(conn) => conn,
                 Err(e) => {
                     eprintln!("grindlog: job worker disabled: {e}");

@@ -108,6 +108,8 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     if to_tray {
         api.prevent_close();
         let _ = window.hide();
+        // Hidden to the tray: fold the WAL into data.db now.
+        with_db(window.app_handle(), crate::db::checkpoint);
     }
 }
 

@@ -12,6 +12,9 @@ pub enum AppError {
     NotFound(&'static str),
     #[error("invalid input: {0}")]
     Invalid(String),
+    /// Startup refused to touch data it could not read.
+    #[error("{0}")]
+    DataSafety(String),
 }
 
 impl Serialize for AppError {

@@ -32,7 +32,13 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             let db_file = data_dir.join("data.db");
             let backup_dir = data_dir.join("backups");
-            let mut conn = db::open(&db_file)?;
+            let mut conn = match db::open(&db_file) {
+                Ok(conn) => conn,
+                Err(e) => {
+                    report_open_failure(app, &e);
+                    return Ok(());
+                }
+            };
             services::lists::ensure_builtin(&mut conn)?;
             if let Err(e) = services::backup::daily(&conn, &backup_dir) {
                 eprintln!("grindlog: daily backup failed: {e}");
@@ -100,8 +106,42 @@ pub fn run() {
             commands::galaxy_nodes,
             commands::galaxy_detail,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                checkpoint_on_exit(app);
+            }
+        });
+}
+
+/// Shown instead of the main window when the database cannot be opened safely.
+fn report_open_failure(app: &tauri::App, err: &error::AppError) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+    eprintln!("grindlog: {err}");
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+    }
+    let handle = app.handle().clone();
+    app.dialog()
+        .message(format!(
+            "{err}\n\n启动前的原始文件已复制到数据目录下的 backups\\preopen。"
+        ))
+        .title("Grindlog 没有打开数据")
+        .kind(MessageDialogKind::Error)
+        .show(move |_| handle.exit(1));
+}
+
+/// Closing the last connection would checkpoint, but `exit` never drops
+/// managed state, so fold the WAL into data.db explicitly.
+fn checkpoint_on_exit(app: &tauri::AppHandle) {
+    let Some(db) = app.try_state::<commands::Db>() else {
+        return;
+    };
+    let conn = db.0.lock().unwrap_or_else(|p| p.into_inner());
+    if let Err(e) = db::checkpoint(&conn) {
+        eprintln!("grindlog: exit checkpoint failed: {e}");
+    }
 }
 
 #[cfg(test)]

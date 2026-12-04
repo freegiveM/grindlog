@@ -21,7 +21,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
 
-fn current_version(conn: &Connection) -> AppResult<i64> {
+pub(crate) fn current_version(conn: &Connection) -> AppResult<i64> {
     let has_meta: bool = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta')",
         [],
