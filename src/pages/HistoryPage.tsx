@@ -10,6 +10,7 @@ import { errorMessage, useToday } from '../features/tasks/useTasks';
 import { dayLabel } from '../lib/date';
 import { repo, type DaySummary, type Task } from '../repository';
 import '../styles/history.css';
+import { useSyncVersion } from '../lib/useSyncVersion';
 
 const SEARCH_DELAY_MS = 200;
 
@@ -21,6 +22,7 @@ export function HistoryPage() {
 function History({ today }: { today: string }) {
   const navigate = useNavigate();
   const [month, setMonth] = useState(monthOf(today));
+  const synced = useSyncVersion();
   const [selected, setSelected] = useState(today);
   const [summaries, setSummaries] = useState<DaySummary[]>([]);
   const [dayTasks, setDayTasks] = useState<Task[]>([]);
@@ -39,7 +41,7 @@ function History({ today }: { today: string }) {
     return () => {
       alive = false;
     };
-  }, [month]);
+  }, [month, synced]);
 
   useEffect(() => {
     let alive = true;
@@ -50,7 +52,7 @@ function History({ today }: { today: string }) {
     return () => {
       alive = false;
     };
-  }, [selected]);
+  }, [selected, synced]);
 
   useEffect(() => {
     const q = query.trim();

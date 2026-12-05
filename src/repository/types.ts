@@ -308,6 +308,47 @@ export interface DataRepository {
   importFrom(path: string): Promise<ImportSummary>;
 }
 
+/** Mirrors `sync::engine::Status`. */
+export type SyncStage = 'off' | 'needs_create' | 'needs_unlock' | 'on';
+
+export interface SyncStatus {
+  stage: SyncStage;
+  serverUrl: string | null;
+  deviceId: string | null;
+  deviceName: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  /** Local changes not yet uploaded. */
+  pending: number;
+}
+
+export interface SyncReport {
+  pushed: number;
+  pulled: number;
+  applied: number;
+  conflicts: number;
+  skipped: number;
+}
+
+export interface SyncPairing {
+  code: string;
+  expiresAt: string;
+}
+
+/** Optional E2E-encrypted sync with a self-hosted server; desktop only except `status`. */
+export interface SyncRepository {
+  status(): Promise<SyncStatus>;
+  /** Exchanges an enroll or pairing code; resolves to the next stage. */
+  connect(serverUrl: string, code: string, deviceName: string | null): Promise<SyncStage>;
+  /** First device; resolves to the recovery code, shown once. */
+  createKey(passphrase: string): Promise<string>;
+  unlock(passphrase: string): Promise<void>;
+  syncNow(): Promise<SyncReport>;
+  addDevice(): Promise<SyncPairing>;
+  /** Forgets the server and credentials; local data stays. */
+  disable(): Promise<void>;
+}
+
 /** Split by domain; new domains (insights…) are added as fields. */
 export interface Repository {
   today(): Promise<string>;
@@ -320,4 +361,5 @@ export interface Repository {
   data: DataRepository;
   stats: StatsRepository;
   galaxy: GalaxyRepository;
+  sync: SyncRepository;
 }

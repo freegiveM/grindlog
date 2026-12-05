@@ -53,6 +53,16 @@ export function createTauriRepository(): Repository {
       exportMarkdown: (path, from, to) => invoke('export_markdown', { path, from, to }),
       importFrom: (path) => invoke('import_data', { path }),
     },
+    sync: {
+      status: () => invoke('sync_status'),
+      connect: (serverUrl, code, deviceName) =>
+        invoke('sync_connect', { serverUrl, code, deviceName }),
+      createKey: (passphrase) => invoke('sync_create_key', { passphrase }),
+      unlock: (passphrase) => invoke('sync_unlock', { passphrase }),
+      syncNow: () => invoke('sync_now'),
+      addDevice: () => invoke('sync_add_device'),
+      disable: () => invoke('sync_disable'),
+    },
     reviews: {
       list: () => invoke('list_reviews'),
       schedule: (taskId, dueDay) => invoke('schedule_review', { taskId, dueDay }),
