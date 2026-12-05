@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ask } from '@tauri-apps/plugin-dialog';
 
+import { PasswordField } from '../../components/PasswordField';
 import { Row } from '../../components/SettingRow';
 import { inTauri, onSyncStatus } from '../../lib/desktop';
 import { repo, type SyncPairing, type SyncStatus } from '../../repository';
@@ -180,18 +181,16 @@ export function SyncSection({ onNotice, onError }: Props) {
               void createKey();
             }}
           >
-            <input
+            <PasswordField
               className="field"
-              type="password"
               aria-label="同步口令"
               placeholder="同步口令"
               autoComplete="new-password"
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
             />
-            <input
+            <PasswordField
               className="field"
-              type="password"
               aria-label="确认同步口令"
               placeholder="再输入一次"
               autoComplete="new-password"
@@ -224,9 +223,8 @@ export function SyncSection({ onNotice, onError }: Props) {
               void unlock();
             }}
           >
-            <input
+            <PasswordField
               className="field"
-              type="password"
               aria-label="同步口令"
               placeholder="同步口令"
               autoComplete="current-password"

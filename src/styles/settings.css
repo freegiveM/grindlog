@@ -103,6 +103,36 @@
   min-width: 0;
 }
 
+.password-field {
+  display: flex;
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.sync-form .password-field .field {
+  width: 100%;
+  padding-right: 60px;
+}
+.password-field-toggle {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  bottom: 4px;
+  min-width: 48px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+}
+.password-field-toggle:hover {
+  background: var(--accent-soft);
+}
+.password-field-input::-ms-reveal,
+.password-field-input::-ms-clear {
+  display: none;
+}
+
 .sync-note {
   display: block;
   margin: 0 0 var(--space-2);
