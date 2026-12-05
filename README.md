@@ -27,12 +27,18 @@
 - **每日提醒**：到点仍未打卡时弹出 Windows 系统通知
 - **深色模式**
 - **设置**：日切时间、关闭行为、快捷键、备份份数、每日提醒
-- **本地存储**：SQLite（WAL），数据只保存在本机
+- **本地存储**：SQLite（WAL），默认离线；可选同步只上传端到端加密后的数据
 
-后续版本（v0.3.0）计划提供：
+v0.3.0 开发构建新增：
 
 - **星图**：星空背景下按学习频率显示主题星球，可拖动、点击有粒子特效
 - **后台整理**：八股主题规范化、力扣解法分类，异步执行不影响保存（LLM 可选）
+- **卡片学习**：47 张核心知识 / 场景 / 项目卡片、离线详细讲解、选择题、熟悉度评分和间隔复习，支持知识包导入导出
+- **知识库与统计**：按知识包与分类查看题量、学习覆盖率、到期复习和累计作答，点击分类继续学习
+- **加密同步**：可选自托管服务，设备配对、密钥管理、后台同步，服务端只保存密文
+- **小程序**：聚焦学习、到期复习与同步，支持离线；游客配置与运行方法见 [小程序说明](miniprogram/README.md)
+
+卡片格式、算法与数据边界见 [知识卡片](docs/cards.md)。
 
 各版本计划见 [docs/roadmap.md](docs/roadmap.md)。
 
@@ -53,7 +59,8 @@
 ```bash
 pnpm install          # 安装前端依赖
 pnpm tauri dev        # 启动桌面端（首次需编译 Rust 依赖，约 1–2 分钟）
-pnpm dev              # 仅浏览器预览，使用 mock 数据层（数据存于 localStorage）
+pnpm dev              # 浏览器预览；原有任务使用 mock，卡片保存在 localStorage
+pnpm build:mini       # 构建微信小程序 SDK，再从开发者工具导入 miniprogram/
 pnpm tauri build      # 构建 Windows 安装包（NSIS），产物在 src-tauri/target/release/bundle/
 ```
 
@@ -152,3 +159,7 @@ cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 ## 许可证
 
 [MIT](LICENSE)
+
+## 自动更新与发布
+
+v0.3.2 接入签名更新、安装前备份及 GitHub Actions 检查 / 发布 / 服务端部署。旧版本需手动覆盖安装一次，后续可在设置中检查新版。操作方式与安全边界见 [发布与部署](docs/releases.md)。

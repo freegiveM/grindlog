@@ -1,0 +1,23 @@
+.update-notice {
+  margin-top: auto;
+  padding: 8px 5px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 10px;
+  cursor: pointer;
+}
+.update-error {
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.update-notes {
+  margin: 16px 0;
+  font-size: 13px;
+}
+.update-notes summary {
+  cursor: pointer;
+  min-height: 32px;
+}

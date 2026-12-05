@@ -29,11 +29,13 @@ pub enum Entity {
     List,
     ListItem,
     Setting,
+    StudyPack,
+    StudyProgress,
 }
 
 impl Entity {
     /// Parent tables first.
-    pub const ALL: [Entity; 10] = [
+    pub const ALL: [Entity; 12] = [
         Self::Problem,
         Self::Topic,
         Self::Alias,
@@ -44,6 +46,8 @@ impl Entity {
         Self::List,
         Self::ListItem,
         Self::Setting,
+        Self::StudyPack,
+        Self::StudyProgress,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -58,6 +62,8 @@ impl Entity {
             Self::List => "list",
             Self::ListItem => "list_item",
             Self::Setting => "setting",
+            Self::StudyPack => "study_pack",
+            Self::StudyProgress => "study_progress",
         }
     }
 
@@ -69,6 +75,8 @@ impl Entity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Op {
     Upsert,
+    // Tombstones are written by the SQL triggers; kept for symmetry with the schema.
+    #[allow(dead_code)]
     Delete,
 }
 
@@ -139,7 +147,9 @@ pub fn mark(c: &Connection, entity: Entity, key: &str, op: Op) -> AppResult<()> 
         params![entity.as_str(), key],
     )?;
     c.execute(
-        &format!("INSERT INTO sync_outbox (entity, key, op, changed_at) VALUES (?1, ?2, ?3, {NOW})"),
+        &format!(
+            "INSERT INTO sync_outbox (entity, key, op, changed_at) VALUES (?1, ?2, ?3, {NOW})"
+        ),
         params![entity.as_str(), key, op.as_str()],
     )?;
     Ok(())
@@ -147,10 +157,14 @@ pub fn mark(c: &Connection, entity: Entity, key: &str, op: Op) -> AppResult<()> 
 
 /// Queue every existing synced row for upload (first time sync is enabled).
 pub fn seed_outbox(c: &Connection) -> AppResult<usize> {
-    let sources: [(&str, String, &str); 10] = [
+    let sources: [(&str, String, &str); 12] = [
         ("problem", "frontend_id".into(), "problems"),
         ("topic", TOPIC_KEY.into(), "topics"),
-        ("alias", "category || char(31) || alias_key".into(), "topic_aliases"),
+        (
+            "alias",
+            "category || char(31) || alias_key".into(),
+            "topic_aliases",
+        ),
         (
             "pattern",
             "p.frontend_id".into(),
@@ -171,6 +185,8 @@ pub fn seed_outbox(c: &Connection) -> AppResult<usize> {
             "key".into(),
             "meta WHERE key IN ('day_cutoff', 'checkin_rule', 'half_life_days')",
         ),
+        ("study_pack", "id".into(), "study_packs"),
+        ("study_progress", "id".into(), "study_progress"),
     ];
     for (entity, expr, from) in sources {
         c.execute(
@@ -350,6 +366,7 @@ pub fn read(c: &Connection, entity: Entity, key: &str) -> AppResult<Option<Value
             )
             .optional()?
         }
+        Entity::StudyPack | Entity::StudyProgress => crate::services::study::read_sync(c, entity == Entity::StudyPack, key)?,
         Entity::Setting => {
             setting_key(key)?;
             db::get_meta(c, key)?.map(|v| json!({ "value": v }))
@@ -401,7 +418,10 @@ impl D<'_> {
 
     fn opt_i64(&self, k: &str) -> AppResult<Option<i64>> {
         self.get(k)
-            .map(|v| v.as_i64().ok_or_else(|| bad(format!("`{k}` must be an integer"))))
+            .map(|v| {
+                v.as_i64()
+                    .ok_or_else(|| bad(format!("`{k}` must be an integer")))
+            })
             .transpose()
     }
 
@@ -412,7 +432,10 @@ impl D<'_> {
 
     fn opt_f64(&self, k: &str) -> AppResult<Option<f64>> {
         self.get(k)
-            .map(|v| v.as_f64().ok_or_else(|| bad(format!("`{k}` must be a number"))))
+            .map(|v| {
+                v.as_f64()
+                    .ok_or_else(|| bad(format!("`{k}` must be a number")))
+            })
             .transpose()
     }
 }
@@ -430,7 +453,9 @@ macro_rules! need {
 fn opt_problem(c: &Connection, d: &D, k: &str) -> AppResult<Result<Option<i64>, String>> {
     Ok(match d.opt_str(k)? {
         None => Ok(None),
-        Some(fid) => problem_id(c, &fid)?.map(Some).ok_or(format!("problem {fid}")),
+        Some(fid) => problem_id(c, &fid)?
+            .map(Some)
+            .ok_or(format!("problem {fid}")),
     })
 }
 
@@ -635,6 +660,9 @@ fn upsert(c: &Connection, entity: Entity, key: &str, d: &D) -> AppResult<Applied
                 params![lid, pid, d.i64("position")?],
             )?;
         }
+        Entity::StudyPack | Entity::StudyProgress => {
+            crate::services::study::apply_sync(c, entity == Entity::StudyPack, key, d.0)?;
+        }
         Entity::Setting => {
             setting_key(key)?;
             db::set_meta(c, key, &d.str("value")?)?;
@@ -647,7 +675,9 @@ fn upsert(c: &Connection, entity: Entity, key: &str, d: &D) -> AppResult<Applied
 fn delete_lenient<P: rusqlite::Params>(c: &Connection, sql: &str, p: P) -> AppResult<()> {
     match c.execute(sql, p) {
         Ok(_) => Ok(()),
-        Err(rusqlite::Error::SqliteFailure(e, _)) if e.code == ErrorCode::ConstraintViolation => Ok(()),
+        Err(rusqlite::Error::SqliteFailure(e, _)) if e.code == ErrorCode::ConstraintViolation => {
+            Ok(())
+        }
         Err(e) => Err(e.into()),
     }
 }
@@ -706,6 +736,14 @@ fn delete(c: &Connection, entity: Entity, key: &str) -> AppResult<()> {
                    AND problem_id = (SELECT id FROM problems WHERE frontend_id = ?2)",
                 [list, fid],
             )?;
+        }
+        Entity::StudyPack | Entity::StudyProgress => {
+            let table = if entity == Entity::StudyPack {
+                "study_packs"
+            } else {
+                "study_progress"
+            };
+            c.execute(&format!("DELETE FROM {table} WHERE id = ?1"), [key])?;
         }
         Entity::Setting => {
             setting_key(key)?;
@@ -776,6 +814,14 @@ mod tests {
         ))
         .unwrap();
         db::set_meta(&a, "day_cutoff", "05:00").unwrap();
+        crate::services::study::ensure_builtin(&a).unwrap();
+        crate::services::study::grade(
+            &mut a,
+            "backend-core-v1/java-equals",
+            crate::services::study::Rating::Good,
+            None,
+        )
+        .unwrap();
         a
     }
 
@@ -791,7 +837,11 @@ mod tests {
         let b = open_in_memory().unwrap();
         replicate(&a, &b, &rows);
         for (e, k) in &rows {
-            assert_eq!(read(&b, *e, k).unwrap(), read(&a, *e, k).unwrap(), "{e:?} {k}");
+            assert_eq!(
+                read(&b, *e, k).unwrap(),
+                read(&a, *e, k).unwrap(),
+                "{e:?} {k}"
+            );
         }
         assert!(outbox(&b).is_empty(), "applied rows are not echoed");
     }
@@ -806,15 +856,24 @@ mod tests {
         let (e, k) = rows.iter().find(|r| r.0 == Entity::Attempt).unwrap();
         let data = read(&a, *e, k).unwrap().unwrap();
         let early = apply(&b, *e, k, false, &data).unwrap();
-        assert!(matches!(&early, Applied::MissingParent(p) if p.starts_with("task ")), "{early:?}");
+        assert!(
+            matches!(&early, Applied::MissingParent(p) if p.starts_with("task ")),
+            "{early:?}"
+        );
 
         replicate(&a, &b, &rows);
         let task = data["task"].as_str().unwrap().to_owned();
-        assert_eq!(apply(&b, Entity::Task, &task, true, &Value::Null).unwrap(), Applied::Done);
+        assert_eq!(
+            apply(&b, Entity::Task, &task, true, &Value::Null).unwrap(),
+            Applied::Done
+        );
         assert!(read(&b, Entity::Task, &task).unwrap().is_none());
         assert!(read(&b, *e, k).unwrap().is_none(), "attempts cascade");
 
-        assert_eq!(apply(&b, Entity::Problem, "206", true, &Value::Null).unwrap(), Applied::Done);
+        assert_eq!(
+            apply(&b, Entity::Problem, "206", true, &Value::Null).unwrap(),
+            Applied::Done
+        );
         assert!(
             read(&b, Entity::Problem, "206").unwrap().is_some(),
             "still referenced by its review"
@@ -826,11 +885,15 @@ mod tests {
         let a = open_in_memory().unwrap();
         let b = open_in_memory().unwrap();
         for c in [&a, &b] {
-            c.execute("INSERT INTO problem_lists (name, created_at) VALUES ('Hot', ?1)", [T])
-                .unwrap();
+            c.execute(
+                "INSERT INTO problem_lists (name, created_at) VALUES ('Hot', ?1)",
+                [T],
+            )
+            .unwrap();
         }
         let uid = |c: &Connection| -> String {
-            c.query_row("SELECT uid FROM problem_lists", [], |r| r.get(0)).unwrap()
+            c.query_row("SELECT uid FROM problem_lists", [], |r| r.get(0))
+                .unwrap()
         };
         let (ua, ub) = (uid(&a), uid(&b));
         let da = read(&a, Entity::List, &ua).unwrap().unwrap();
@@ -839,7 +902,9 @@ mod tests {
         capture_off_apply(&b, &ua, &da);
 
         let names = |c: &Connection| -> Vec<(String, String)> {
-            let mut st = c.prepare("SELECT uid, name FROM problem_lists ORDER BY uid").unwrap();
+            let mut st = c
+                .prepare("SELECT uid, name FROM problem_lists ORDER BY uid")
+                .unwrap();
             st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
                 .unwrap()
                 .collect::<Result<_, _>>()
@@ -851,21 +916,47 @@ mod tests {
         assert_eq!(names(&a)[1], (big.clone(), suffixed("Hot", big)));
 
         let (loser, winner) = if big == &ua { (&a, &b) } else { (&b, &a) };
-        assert_eq!(outbox(loser), vec![(Entity::List, big.clone())], "rename is pushed");
+        assert_eq!(
+            outbox(loser),
+            vec![(Entity::List, big.clone())],
+            "rename is pushed"
+        );
         assert!(outbox(winner).is_empty());
     }
 
     fn capture_off_apply(c: &Connection, key: &str, data: &Value) {
-        assert_eq!(apply(c, Entity::List, key, false, data).unwrap(), Applied::Done);
+        assert_eq!(
+            apply(c, Entity::List, key, false, data).unwrap(),
+            Applied::Done
+        );
     }
 
     #[test]
     fn only_user_settings_sync_and_bad_data_is_rejected() {
         let c = open_in_memory().unwrap();
         assert!(read(&c, Entity::Setting, "schema_version").is_err());
-        assert!(apply(&c, Entity::Setting, "schema_version", false, &json!({"value": "9"})).is_err());
-        apply(&c, Entity::Setting, "half_life_days", false, &json!({"value": "21"})).unwrap();
-        assert_eq!(db::get_meta(&c, "half_life_days").unwrap().as_deref(), Some("21"));
+        assert!(
+            apply(
+                &c,
+                Entity::Setting,
+                "schema_version",
+                false,
+                &json!({"value": "9"})
+            )
+            .is_err()
+        );
+        apply(
+            &c,
+            Entity::Setting,
+            "half_life_days",
+            false,
+            &json!({"value": "21"}),
+        )
+        .unwrap();
+        assert_eq!(
+            db::get_meta(&c, "half_life_days").unwrap().as_deref(),
+            Some("21")
+        );
 
         assert!(apply(&c, Entity::Problem, "1", false, &json!({"title": 3})).is_err());
         assert!(apply(&c, Entity::Problem, "1", false, &json!([1])).is_err());

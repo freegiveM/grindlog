@@ -11,6 +11,7 @@ import { inTauri, onInsightsUpdated } from '../lib/desktop';
 import { errorMessage, useToday } from '../features/tasks/useTasks';
 import { repo, type Count, type DaySummary, type StatsOverview } from '../repository';
 import '../styles/stats.css';
+import { useSyncVersion } from '../lib/useSyncVersion';
 
 const DIFFICULTY: Record<string, string> = {
   easy: '简单',
@@ -84,6 +85,7 @@ function Stats({ today }: { today: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   // Bumped when the background worker finishes jobs; reloads data silently.
   const [version, setVersion] = useState(0);
+  const synced = useSyncVersion();
 
   useEffect(() => onInsightsUpdated(() => setVersion((v) => v + 1)), []);
 
@@ -111,7 +113,7 @@ function Stats({ today }: { today: string }) {
     return () => {
       alive = false;
     };
-  }, [version]);
+  }, [version, synced]);
 
   useEffect(() => {
     let alive = true;
@@ -122,7 +124,7 @@ function Stats({ today }: { today: string }) {
     return () => {
       alive = false;
     };
-  }, [year, version]);
+  }, [year, version, synced]);
 
   if (!overview) return null;
 

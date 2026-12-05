@@ -93,3 +93,10 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+
+# Generated mini program assets and per-developer AppID
+miniprogram/lib/
+miniprogram/project.private.config.json
+
+# Local generated release manifests
+release/

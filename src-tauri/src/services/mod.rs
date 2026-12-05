@@ -15,6 +15,7 @@ pub mod reminder;
 pub mod reviews;
 pub mod settings;
 pub mod stats;
+pub mod study;
 pub mod tasks;
 pub mod transfer;
 

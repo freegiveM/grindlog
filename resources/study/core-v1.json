@@ -1,0 +1,1349 @@
+{
+  "format": "grindlog-knowledge-pack",
+  "version": 1,
+  "id": "backend-core-v1",
+  "title": "后端与 Agent · 核心卡片",
+  "description": "47 张核心八股、场景与项目卡片；简明回答配离线详细讲解、具体例子、易错点与追问，原文链接定位到对应知识点。",
+  "cards": [
+    {
+      "id": "java-equals",
+      "category": "Java",
+      "kind": "knowledge",
+      "question": "equals 和 hashCode 必须满足什么约定？",
+      "answer": "equals 为 true 的两个对象必须具有相同的 hashCode；hashCode 相同不代表 equals 为 true。放进 HashMap 的键应尽量不可变，否则修改参与哈希的字段后，可能无法用正常查找定位原条目。追问：数组作为 key 时默认比较的是引用。",
+      "sources": [
+        "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html#hashCode()"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "HashMap 先由 hashCode 计算桶位置，再在桶内用 equals 确认键是否相等。两个逻辑相等的键若产生不同哈希值，就可能落在不同桶，查找时根本不会相遇。因此重写 equals 时要同时重写 hashCode；哈希相同只表示候选位置相同，不足以证明对象相等。"
+        },
+        {
+          "title": "具体例子",
+          "content": "假设 User 的 id 同时参与 equals 和 hashCode。把 id=1 的 user 放入 map 后，再把同一对象的 id 改为 2，它的哈希位置可能改变；get(user) 按新哈希找桶，可能找不到原条目。更稳妥的做法是用不可变的用户 id 或不可变值对象作为键。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "equals 还要满足自反、对称、传递、一致以及对 null 返回 false。int[] 默认继承 Object 的引用相等语义；内容比较可用 Arrays.equals，但不能只改比较而不考虑对应的内容哈希。不要把“哈希冲突”误说成键值一定覆盖。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“为什么 String 常作 key”：它不可变、已有一致的相等与哈希实现，便于安全复用。追问“所有键 hashCode 都一样能否正确”：只要 equals 正确，通常仍可区分，但冲突增多会恶化性能。"
+        }
+      ],
+      "sourceNames": ["Java Object：equals 与 hashCode 约定"]
+    },
+    {
+      "id": "java-map",
+      "category": "Java",
+      "kind": "knowledge",
+      "question": "HashMap 为什么不能直接用于并发写？",
+      "answer": "HashMap 不提供并发读写的可见性和原子性保证，竞争可能造成更新丢失或结构异常。共享计数可用 ConcurrentHashMap.compute/merge 等原子方法，不能认为 get 后 put 的组合也是原子的。只读共享还要求安全发布；注意区分不同 JDK 版本的实现细节。",
+      "sources": [
+        "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html",
+        "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "并发写不仅涉及一个字段：插入可能修改桶、链表或树结构、元素数量，扩容还会搬移节点。HashMap 没有把这些步骤组成并发安全操作，也未提供共享修改的完整可见性保证。ConcurrentHashMap 通过 CAS、局部同步和内存可见性规则协调并发访问。"
+        },
+        {
+          "title": "具体例子",
+          "content": "两个线程都执行先 get 再 put 的计数：同时读到 0，再各自写 1，最终得到 1 而不是 2。即使容器换成 ConcurrentHashMap，这组调用仍不自动原子化；可以用 merge(key, 1, Integer::sum)，或使用合适的原子计数对象。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "旧版 HashMap 扩容的特定死循环不能不加版本限定地套到所有 JDK。ConcurrentHashMap 的线程安全也不保证多个 key 的联合业务约束；例如从 A 扣钱再给 B 加钱，仍需要业务事务或其他协调。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“只读 HashMap 能共享吗”：构造完成后通过安全发布共享，且此后不再修改，一般可行。说明发布方式与对象内部可变状态；不要把“没有并发写”简化成任何初始化方式都安全。"
+        }
+      ],
+      "sourceNames": ["HashMap：并发访问说明", "ConcurrentHashMap：原子更新接口"]
+    },
+    {
+      "id": "java-generics",
+      "category": "Java",
+      "kind": "knowledge",
+      "question": "Java 泛型擦除对运行时有什么影响？",
+      "answer": "泛型主要在编译期提供类型检查，运行时通常擦除到上界，编译器按需要插入强制转换和桥接方法。不能直接 `new T()`，也不能用 `instanceof List<String>`。反射元数据仍可能保留声明上的泛型信息，因此“运行时完全没有泛型信息”过于绝对。",
+      "sources": [
+        "https://docs.oracle.com/javase/tutorial/java/generics/erasure.html",
+        "https://docs.oracle.com/javase/tutorial/java/generics/bridgeMethods.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "Java 泛型主要由编译器检查，通常不会为 `List<String>` 和 `List<Integer>` 各生成一份类。没有显式上界的类型参数 T 擦除为 Object；`T extends Number` 则擦除为 Number。编译器在读取值的调用点补类型转换，并在必要时生成桥接方法，维持继承与多态的调用关系。"
+        },
+        {
+          "title": "具体例子",
+          "content": "例如 `Box<T>` 中的 `T get()`，未限定上界时对应返回 Object。调用 `Box<String>.get()` 并赋给 String 时，编译器会补上到 String 的转换。再如 `class StringBox extends Box<String>` 重写 `String get()`，编译器可能生成 `Object get()` 桥接入口，转调真正的 `String get()`。可以用 `javap -c -v` 查看字节码中的 checkcast、ACC_BRIDGE 和 ACC_SYNTHETIC。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "不能直接 `new T()`，因为编译器没有可执行的具体类型构造信息；不能用 `instanceof List<String>` 检查元素泛型，但 `instanceof List<?>` 合法。原始类型或不受检查的强转可能造成堆污染，让错误延迟到读取时表现为 ClassCastException。泛型擦除不等于把源文件声明的所有类型信息从 class 文件中删除。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“反射为何能拿到 `List<String>`”：字段、方法或父类声明可能保留 Signature 元数据，反射可读取 ParameterizedType。但对随手创建的 `new ArrayList<String>()` 调 getClass()，并不能还原这个实例的元素类型。追问“为什么 `f(List<String>)` 和 `f(List<Integer>)` 不能重载”：擦除后的参数类型相同，产生签名冲突。"
+        }
+      ],
+      "sourceNames": ["Oracle：泛型类型擦除", "Oracle：擦除与桥接方法"]
+    },
+    {
+      "id": "juc-volatile",
+      "category": "JUC",
+      "kind": "knowledge",
+      "question": "volatile 能保证 i++ 的线程安全吗？",
+      "answer": "不能。volatile 保证对该变量读写的可见性与相关有序性，而 i++ 包含读、计算、写多个动作。需要原子递增时使用 AtomicInteger；高竞争统计可以考虑 LongAdder，但 sum 不是所有并发更新的线性一致快照。",
+      "sources": [
+        "https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html#jls-17.4.5",
+        "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/atomic/AtomicInteger.html#incrementAndGet()"
+      ],
+      "choices": [
+        "能，volatile 让所有操作成为原子操作",
+        "不能，需要原子类或锁保证复合操作",
+        "能，只要变量是 int 类型"
+      ],
+      "correct": 1,
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "i++ 可以拆成读取旧值、计算加一、写回。volatile 约束可见性与重排，对单次读写建立相应的内存语义，却不会把多个动作合成不可分割的操作。因此可见性解决“能否看见”，原子性解决“中间能否被其他线程穿插”，两者不是一回事。"
+        },
+        {
+          "title": "具体例子",
+          "content": "初值为 0，线程 A、B 都读到 0，各自算出 1，再依次写回，最终仍为 1。AtomicInteger.incrementAndGet 可提供原子递增；多线程只是统计数量时，LongAdder 通过分散竞争提高吞吐，但不适合用一次 sum 结果来作精确库存扣减判定。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "volatile 适合简单状态标志，例如一个线程写 stop=true，其他线程轮询停止。它不能保护集合内部结构，也不能自动保证“先检查再修改”或多个变量之间的不变量。底层能原子写一个 int，不代表由 int 构成的所有表达式都原子。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“AtomicInteger 为什么能做到”：可解释读改写由 CAS 等原子机制完成，竞争失败后重试，并附带相应内存语义；再补充高竞争时的重试成本。需要把多个字段一起更新时，锁可能比组合多个原子变量更容易保证正确性。"
+        }
+      ],
+      "sourceNames": ["JLS 17.4：内存模型与 happens-before", "AtomicInteger：原子递增"]
+    },
+    {
+      "id": "juc-lock",
+      "category": "JUC",
+      "kind": "knowledge",
+      "question": "synchronized 与 ReentrantLock 怎么选？",
+      "answer": "简单互斥优先 synchronized，语法作用域自动释放。需要可中断等待、限时获取、公平策略或多个条件队列时考虑 ReentrantLock，并在 finally 中 unlock。公平锁不保证线程调度绝对公平，也通常有吞吐成本。",
+      "sources": [
+        "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/locks/ReentrantLock.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "两者都能提供互斥和可见性。synchronized 随代码块或方法作用域释放，适合常规临界区；ReentrantLock 把加锁解锁显式化，额外提供限时获取、可中断等待、公平模式和多个 Condition。选择应由等待策略、取消需求和条件协作决定。"
+        },
+        {
+          "title": "具体例子",
+          "content": "请求只允许等锁 50ms，可以用 tryLock(timeout, unit)，成功后进入 try/finally，finally 中 unlock。等待过程若被中断，应按接口约定终止或恢复中断状态。生产者和消费者等待不同条件时，可使用两个 Condition，避免所有等待者都被同一种通知唤醒。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "不能在没成功获取锁时无条件 unlock；不能只在正常返回分支释放。公平锁通常增加调度成本，且不等于操作系统保证绝对先来先服务。现代 JDK 已持续优化 synchronized，不能用“重量级所以总比 ReentrantLock 慢”作为选择依据。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“能否跨进程互斥”：这两种锁通常只协调同一 JVM 内访问，不能解决多服务实例竞争。追问“为什么用可重入锁”：同一线程可重复进入受同一锁保护的调用链，但获取与释放次数需要匹配。"
+        }
+      ],
+      "sourceNames": ["ReentrantLock：可中断、公平与条件等待"]
+    },
+    {
+      "id": "juc-pool",
+      "category": "JUC",
+      "kind": "scenario",
+      "question": "线程池队列积压，应该直接调大线程数吗？",
+      "answer": "先看任务耗时分布、下游延迟、CPU 和连接池等待。CPU 密集型盲目加线程会增加切换；下游变慢时会把压力放大。设置有界队列、超时、拒绝与降级，结合并发预算做压测。关键业务还需说明拒绝后由谁补偿，不能只说换拒绝策略。",
+      "sources": [
+        "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "典型 ThreadPoolExecutor 的提交路径是：先尝试创建核心线程，再入队；队列放不下时尝试扩到最大线程数，仍不能接收才拒绝。无界队列可能让 maximumPoolSize 很少发挥作用，积压还会让请求在真正执行前已经耗尽超时预算。"
+        },
+        {
+          "title": "具体例子",
+          "content": "假设下游单次耗时从 50ms 涨到 2s，入口 QPS 不变，所需在途并发会显著增加。先看线程栈是否都在等连接或网络，再对下游并发限额、线程池队列和调用超时联动调整。盲目把线程从 100 加到 1000，可能先耗尽连接池或压垮下游。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "监控应包含队列长度、排队时间、活跃线程、拒绝数、任务 P95/P99 耗时，以及下游错误率。CallerRunsPolicy 会把压力传回调用线程，若调用线程是事件循环或关键接入线程，可能造成更大范围阻塞。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“如何定线程数”：给出 CPU 与 I/O 特征、并发预算、下游承载和压测证据，而不是只背公式。关键任务被拒绝后，必须明确返回失败、落可靠队列还是补偿，避免静默丢任务。"
+        }
+      ],
+      "sourceNames": ["ThreadPoolExecutor：排队、线程数和拒绝策略"]
+    },
+    {
+      "id": "juc-local",
+      "category": "JUC",
+      "kind": "project",
+      "question": "在线程池中使用 ThreadLocal 容易踩什么坑？",
+      "answer": "线程复用会让旧请求上下文留给后续任务；长寿命线程还可能持有 value 导致内存占用。使用 try/finally remove，异步提交时显式传递必要上下文。不能把 InheritableThreadLocal 当作线程池场景下可靠的请求上下文传播机制。",
+      "sources": [
+        "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/ThreadLocal.html#remove()"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "ThreadLocal 是线程范围的关联存储，不是自动跟随请求的上下文。线程池中的工作线程会被许多请求复用，若旧请求未清理，后续逻辑可能读到旧身份。ThreadLocalMap 对 key 的弱引用也不能保证 value 立即释放；线程越长寿，残留数据越值得关注。"
+        },
+        {
+          "title": "具体例子",
+          "content": "请求开始设置 userContext，结束时在 finally 调 remove。若只在成功返回时清理，异常路径会遗漏。任务从接入线程提交到线程池后，通常应把需要的上下文显式复制到任务，执行前安装，执行后清理；不要依赖工作线程碰巧继承了正确值。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "InheritableThreadLocal 的继承发生在线程创建时，并非每次任务提交时。池线程早已存在，可能没有新请求值，或携带创建时的陈旧值。也不要在上下文中长期放大对象或连接资源；ThreadLocal 不负责这些资源的关闭。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“怎么发现泄漏”：结合长寿命线程、堆中 ThreadLocalMap.Entry 的 value 引用链、请求隔离测试定位。追问“异步传播如何兼顾清理”：用统一任务包装或成熟传播机制，并测试异常、取消、嵌套执行与线程复用。"
+        }
+      ],
+      "sourceNames": ["ThreadLocal：生命周期与 remove"]
+    },
+    {
+      "id": "jvm-memory",
+      "category": "JVM",
+      "kind": "knowledge",
+      "question": "Java 堆、虚拟机栈和元空间分别存什么？",
+      "answer": "堆主要承载对象与数组；每线程栈承载方法调用的栈帧、局部变量和操作数栈；元空间保存类元数据，使用本地内存。对象可能因逃逸分析被标量替换，不能据此认为所有对象都一定实际分配在堆上。",
+      "sources": ["https://javaguide.cn/java/jvm/memory-area.html"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "每个线程的虚拟机栈保存调用栈帧，帧中有局部变量表、操作数栈等；堆主要容纳实例和数组，由 GC 管理。HotSpot 的元空间使用本地内存承载类元数据。局部变量里保存的引用与它指向的对象是不同内容：引用在帧中，不代表对象本体也在栈中。"
+        },
+        {
+          "title": "具体例子",
+          "content": "方法内 new byte[1024]：局部变量持有数组引用，数组通常在堆中分配；递归调用不断增长栈帧，过深可能导致 StackOverflowError。动态生成大量类且类加载器无法回收，则应关注元空间，而不是只增加 Java 堆。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "JVM 规范中的方法区是逻辑概念，元空间是 HotSpot 的一种实现。直接内存、线程栈、JIT 代码缓存等也占进程内存，所以进程 RSS 大于 -Xmx 并不奇怪。逃逸分析可消除某些对象分配，不能把所有分配都机械地映射为真实堆对象。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“内存涨但堆不涨”：检查线程数、直接缓冲区、元空间与本地库，结合 Native Memory Tracking 等信息。先明确是 JVM 堆、非堆还是进程总内存，才能选择采集工具。"
+        }
+      ],
+      "sourceNames": ["JavaGuide：Java 内存区域详解"]
+    },
+    {
+      "id": "jvm-gc",
+      "category": "JVM",
+      "kind": "scenario",
+      "question": "线上频繁 Full GC，如何开始排查？",
+      "answer": "先确认 GC 类型、频率、停顿和堆使用曲线，再结合分配速率、晋升量、GC 日志和实例分布定位。持续增长可能是泄漏或缓存无界，突发增长可能是批处理或大对象。采集堆转储前评估停顿与磁盘影响，不能直接把增大堆当作根治。",
+      "sources": [
+        "https://docs.oracle.com/en/java/javase/21/troubleshoot/troubleshooting-memory-leaks.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "先确定具体收集器和日志中的事件含义，再看回收前后占用、分配速率、晋升速率与停顿。频繁回收但回收后基线持续上升，提示存活对象越来越多；基线稳定而分配峰值高，则可能是短命对象激增。不同收集器的日志与 Full GC 触发原因不能混用。"
+        },
+        {
+          "title": "具体例子",
+          "content": "服务上线后老年代占用缓慢爬升，最终频繁 Full GC，但每次回收很少。可以比较两个时间点的对象直方图或转储，发现某个无界 Map 持有大量请求结果；再沿引用链确认其生命周期并限制缓存容量，最后用同等流量验证趋势。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "堆转储可能引起停顿并占大量磁盘，应先评估实例冗余和采集方式；含用户数据的转储也需要控制访问。只加堆可能把问题延后，却扩大后续停顿。Metaspace、直接内存和线程数问题不应误诊为堆泄漏。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“如何证明修复”：同负载下比较分配率、回收后基线、GC 频率、停顿分位和业务延迟。说明你定位了谁在持有对象、为什么不该活这么久，而不只是展示一次 GC 截图。"
+        }
+      ],
+      "sourceNames": ["Oracle：排查内存泄漏"]
+    },
+    {
+      "id": "mysql-index",
+      "category": "MySQL",
+      "kind": "knowledge",
+      "question": "联合索引 (a,b,c) 的最左前缀怎么理解？",
+      "answer": "索引按 a、b、c 的顺序排列。确定前导列通常才能利用后续列缩小连续扫描范围；范围条件对后续列的利用需看具体谓词与优化器行为，索引下推可能减少回表。用 EXPLAIN 和实际执行数据验证，不能仅靠“用了索引”判断查询高效。",
+      "sources": ["https://xiaolincoding.com/mysql/index/index_interview.html"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "B+ 树联合索引按 a、b、c 组成的有序元组排列，先按 a 排，同 a 内按 b 排，再按 c 排。对前导列的等值条件能约束一段有序范围；缺少 a 时，b 的值通常分散在许多 a 分组里，不能简单得到一个小的连续范围。"
+        },
+        {
+          "title": "具体例子",
+          "content": "索引为 (tenant_id,status,created_at)，查询某租户、某状态并按创建时间取最近 20 条，可以利用前两列等值加时间顺序。若仅按 status 查询，可能需要扫描更多索引区间；是否选 skip scan、全索引或全表扫描，应以版本、统计信息和 EXPLAIN 实际结果为准。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "“范围后面的索引都失效”过于绝对：后续列可能参与索引条件下推或覆盖查询，只是不一定继续显著缩小扫描区间。索引能用不代表扫描行数少，也不代表没有 filesort 或回表开销。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“怎么设计列顺序”：结合常见谓词、等值与范围、排序、选择性和写入成本；不要只按区分度排序。用 EXPLAIN ANALYZE 时注意它会实际执行查询，在线上先评估开销。"
+        }
+      ],
+      "sourceNames": ["小林 coding：联合索引与最左匹配"]
+    },
+    {
+      "id": "mysql-mvcc",
+      "category": "MySQL",
+      "kind": "knowledge",
+      "question": "InnoDB 的 Read View 在 RC 和 RR 下有何区别？",
+      "answer": "对普通一致性读，RC 通常每条语句创建新的 Read View，RR 在事务首次一致性读时建立并复用快照；START TRANSACTION WITH CONSISTENT SNAPSHOT 可提前建立。快照读沿 undo 版本链判定可见性；当前读与写操作按锁规则访问较新记录，不能混为一谈。",
+      "sources": ["https://xiaolincoding.com/mysql/transaction/mvcc.html"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "InnoDB 的一致性读通过 Read View 判定某个版本对当前事务是否可见，不可见时沿 undo 链找旧版本。RC 的普通一致性读通常每条语句创建新视图；RR 通常复用事务内首次一致性读的视图，因此其他事务后来提交的版本不一定被当前快照看到。"
+        },
+        {
+          "title": "具体例子",
+          "content": "A 在 RR 下普通 SELECT 读到余额 100。B 把余额改成 200 并提交，A 再做普通 SELECT 通常仍见 100。若 A 改成 SELECT ... FOR UPDATE，它是当前读，会按锁规则读取较新版本。若 A 自己修改了记录，一致性读还可以看到本事务自己的改动。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "BEGIN 不必然就是普通 RR 快照建立的时点，WITH CONSISTENT SNAPSHOT 等用法需另说。MVCC 不表示写操作无需加锁，也不能把 RR 的快照读与范围锁共同作用压缩成“完全杜绝所有幻读”。长事务还会延长旧版本保留。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“为什么不直接复制数据库快照”：Read View 主要保存可见性判断所需的事务信息，具体旧数据由版本链提供。再解释当前读、undo 清理和长事务，能体现你理解其成本。"
+        }
+      ],
+      "sourceNames": ["小林 coding：Read View 与事务隔离"]
+    },
+    {
+      "id": "mysql-deadlock",
+      "category": "MySQL",
+      "kind": "scenario",
+      "question": "出现死锁应怎样定位和降低概率？",
+      "answer": "保存死锁日志并还原事务访问顺序、索引和锁范围。缩短事务、统一加锁顺序、补合适索引、拆批处理。死锁被选中的事务需要整体回滚后有限重试，并保证业务幂等；仅重试最后一条 SQL 可能破坏业务语义。",
+      "sources": ["https://xiaolincoding.com/mysql/lock/deadlock.html"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "死锁是多个事务彼此等待对方持有的锁，形成环。与普通锁等待不同，只等超时不能消除环；InnoDB 可检测并选择受害事务回滚。排查要还原具体索引记录、间隙范围、语句顺序与事务边界，而不仅看业务代码中的先后。"
+        },
+        {
+          "title": "具体例子",
+          "content": "A 先更新 id=1 再更新 id=2，B 先更新 id=2 再更新 id=1，可能互等。统一按 id 顺序访问能减少这种死锁；但范围查询、外键与二级索引也会产生额外锁，必须结合真实执行计划和死锁日志检查。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "用更粗的锁不一定更好，可能牺牲吞吐。重试必须以完整事务为单位，并限制次数与退避；事务外已经发生的 HTTP 写入或消息发送不会自动回滚，需要幂等与补偿。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“已经统一顺序仍死锁怎么办”：检查执行计划变化、范围锁、唯一约束检查、外键和批次交错。目标通常是降低概率并正确恢复，而不是无依据地承诺线上绝不死锁。"
+        }
+      ],
+      "sourceNames": ["小林 coding：MySQL 死锁排查"]
+    },
+    {
+      "id": "mysql-page",
+      "category": "MySQL",
+      "kind": "scenario",
+      "question": "大偏移分页为什么慢，如何改？",
+      "answer": "OFFSET 很大时通常仍需扫描并跳过大量记录。可使用稳定排序键与唯一 id 组成游标，查询 (time,id) 小于上一页末项并 LIMIT；必要时先用覆盖索引定位 id 再回表。需明确跳页需求、并发插入时的重复或遗漏边界，不能只换一种 SQL。",
+      "sources": ["https://xiaolincoding.com/mysql/index/limit.html"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "LIMIT offset,size 通常需要访问并跳过 offset 条候选记录，再返回 size 条；偏移越深，扫描工作越大。非覆盖查询还可能伴随回表。游标分页把位置表达成上页最后一个排序键，让查询从有序范围的边界继续，而不是从头计数跳过。"
+        },
+        {
+          "title": "具体例子",
+          "content": "按 created_at DESC,id DESC 排序，下一页可查询 created_at < last_time，或 created_at = last_time 且 id < last_id，并 LIMIT 20。配合相同顺序的索引；把 id 作为并列时间的唯一兜底，避免时间相同导致重复或漏项。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "游标不天然支持“直接跳第 1000 页”；它也不是跨请求数据库快照，排序字段被修改仍可能产生移动。可先规定业务只向后翻，并固定查询条件；需要稳定导出时，考虑额外快照或时间边界。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“保留 offset 能否优化”：可先用覆盖索引找出目标 id，再回表，减少大量无用回表，但深偏移扫描本身仍存在。比较读取行数与实际延迟，不只看 SQL 更短。"
+        }
+      ],
+      "sourceNames": ["小林 coding：分页性能与优化"]
+    },
+    {
+      "id": "redis-cache",
+      "category": "Redis",
+      "kind": "knowledge",
+      "question": "缓存穿透、击穿、雪崩有什么区别？",
+      "answer": "穿透是查询不存在的数据，可用参数校验、短期空值缓存或布隆过滤器。击穿是热点 key 失效导致回源集中，可用互斥重建或逻辑过期。雪崩是大量缓存同时失效或服务不可用，可用错峰 TTL、多级缓存、限流降级。每种方案都需说明一致性与恢复策略。",
+      "sources": ["https://xiaolincoding.com/redis/cluster/cache_problem.html"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "先识别回源原因：不存在的 key 被持续查询是穿透；少量热点 key 过期造成同一时刻大量回源是击穿；许多 key 同时过期或整个缓存服务故障是雪崩。它们的共同风险是数据库被原本由缓存吸收的流量击穿，但治理点不同。"
+        },
+        {
+          "title": "具体例子",
+          "content": "热点商品每秒十万次访问，缓存失效后可只允许一个请求重建，其余短等或读允许范围内的旧值。若是大量随机不存在的商品 id，应先校验格式，再考虑短 TTL 空值或布隆过滤，而不是为每个不存在的 id 创建重建锁。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "空值也需合适 TTL，防止新建数据长期不可见；布隆过滤有误判且要维护新增数据。逻辑过期用可用性换取一定陈旧，不能直接用于必须读最新余额的场景。限流降级应在缓存整体失效时仍能保护后端。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“如何防重建线程死掉”：设置锁租约、加载超时和兜底恢复；释放锁校验持有者。把热点发现、过期策略与数据库容量预算一起讲，比只列三个名词更完整。"
+        }
+      ],
+      "sourceNames": ["小林 coding：雪崩、击穿、穿透"]
+    },
+    {
+      "id": "redis-consistency",
+      "category": "Redis",
+      "kind": "scenario",
+      "question": "数据库更新后为什么通常删除缓存？",
+      "answer": "常见做法是事务提交后删除缓存，下一次读取重建。仍有删除失败与并发旧读回填窗口，需通过可靠重试、变更订阅、版本或合理 TTL 约束。延迟双删不能在所有竞争下提供强一致；强一致业务应明确改变读取路径或采用其他协调方案。",
+      "sources": ["https://xiaolincoding.com/redis/architecture/mysql_redis_consistency.html"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "典型 Cache Aside 在读取未命中时查数据库并回填，更新时先提交数据库再删缓存。删除比直接写缓存容易处理复杂聚合值，也避免多个写请求把新值覆盖成旧值。但两个系统之间没有共同事务，删除失败和并发旧读回填仍然存在。"
+        },
+        {
+          "title": "具体例子",
+          "content": "读请求 A 在更新前读到旧值；写请求 B 提交新值并删缓存；A 随后把旧值回填，缓存又旧了。可结合版本号、可靠失效事件、TTL、回填控制等缩短或阻断窗口。删缓存失败则通过持久化事件或变更订阅重试，不能只在内存中记一条待办。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "延迟双删依赖对并发读耗时的估计，无法无条件提供强一致。把失效消息消费成功当作数据库事务提交成功也不对；要说明事件何时可靠生成、是否重复、如何顺序处理。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“必须强一致怎么办”：关键读可以绕缓存直接访问权威数据库，或引入更强的协调与版本协议，并接受成本。先给出业务可容忍的陈旧窗口，再选择策略。"
+        }
+      ],
+      "sourceNames": ["小林 coding：数据库与缓存一致性"]
+    },
+    {
+      "id": "redis-lock",
+      "category": "Redis",
+      "kind": "project",
+      "question": "Redis 锁为什么要唯一令牌和原子解锁？",
+      "answer": "SET key token NX PX ttl 中 token 标识本次持有者。删除时通过 Lua 比较 token 再删除，避免误删租约过期后的新持有者。续期不能阻止进程长时间暂停后继续执行旧操作；涉及不可逆写入时，需由下游校验 fencing token 或以数据库约束保护正确性。",
+      "sources": ["https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "锁租约过期后其他客户端可能获得同名锁，原持有者若稍后继续执行，不能再直接 DEL。唯一 token 标识一次持有关系，释放时要原子比较 token 再删除，防止“检查是自己的锁”和“删除”之间发生持有者变更。"
+        },
+        {
+          "title": "具体例子",
+          "content": "A 获锁后停顿，TTL 到期，B 获得新 token。A 恢复后用 Lua 比较：若 Redis 中 token 不等于自己的 token，就不删除。涉及下游写入时还可以携带单调递增 fencing token，由资源服务器拒绝落后的操作，避免 A 的迟到写覆盖 B。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "自动续期只能降低正常任务执行时过期的概率，不能消除长时间停顿、网络分区和进程恢复的风险。随机持有者 token 与单调 fencing token 作用不同；后者必须由受保护资源实际检查才有意义。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“为什么还要数据库唯一约束”：分布式锁用于减少竞争，最终数据约束能阻止故障窗口中的重复订单。讲清租约失效后的写入边界，不要把拿到锁说成永久排他权。"
+        }
+      ],
+      "sourceNames": ["Redis：分布式锁的安全释放与租约"]
+    },
+    {
+      "id": "redis-rdb-aof",
+      "category": "Redis",
+      "kind": "knowledge",
+      "question": "RDB 和 AOF 的恢复与丢数据边界是什么？",
+      "answer": "RDB 保存时间点快照，恢复快且体积较小，但可能丢失最近一次快照后的写入。AOF 记录写操作，风险取决于 fsync 策略；everysec 通常存在约一秒丢失窗口，但不应当作严格上界承诺。备份、主从复制和持久化解决的问题不同。",
+      "sources": [
+        "https://xiaolincoding.com/redis/storage/rdb.html",
+        "https://xiaolincoding.com/redis/storage/aof.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "RDB 是某个时点的数据快照，AOF 用日志记录写操作。恢复时 RDB 便于加载整体状态，AOF 的损失窗口取决于刷盘与系统故障情况。现代 Redis 还支持组合配置与多文件 AOF，具体恢复流程需要以版本和配置为准。"
+        },
+        {
+          "title": "具体例子",
+          "content": "每五分钟生成快照，宕机发生在下一次快照前，则快照后未进入其他可靠日志的更新可能丢失。AOF everysec 通常按约一秒节奏刷盘，但存储故障、刷盘阻塞等会影响实际风险，不能把“一秒”当成严格承诺。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "主从复制不代替备份：误删除也可能复制到副本。开启持久化还需看磁盘容量、重写峰值和 fork 带来的内存压力。恢复能力必须通过异机恢复演练验证，而不是只确认目录里存在文件。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“缓存丢了是否影响正确性”：若 Redis 是可重建缓存，重点是恢复流量保护；若承载预占、幂等或资金相关状态，就要明确权威数据、可靠事件与对账，不能照搬纯缓存假设。"
+        }
+      ],
+      "sourceNames": ["小林 coding：RDB 快照机制", "小林 coding：AOF 持久化机制"]
+    },
+    {
+      "id": "spring-tx",
+      "category": "Spring Boot",
+      "kind": "project",
+      "question": "为什么同一个对象内部调用 @Transactional 方法可能不生效？",
+      "answer": "默认基于代理的事务只拦截经过代理的调用，同对象内部调用通常绕过代理。把事务边界移到独立服务，通过代理调用，并确认事务管理器、传播级别和异常回滚规则。默认 RuntimeException/Error 触发回滚，受检异常需显式配置。",
+      "sources": [
+        "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "默认代理模式会在通过代理进入方法时开启或加入事务；this.inner() 是目标对象内部调用，通常没有经过代理拦截。事务注解也必须由相应事务管理器与配置真正解析，写在方法上并不等于执行时一定有事务。"
+        },
+        {
+          "title": "具体例子",
+          "content": "把 outer 和 inner 放在同一服务，outer 直接调用标注事务的 inner，inner 可能不会独立开启事务。可以把需要的事务边界移到另一个服务，由外部注入的代理对象调用。若 outer 本来就在事务中，内部 SQL 可能仍参与它，不能由此反推 inner 的注解生效。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "捕获异常后正常返回，事务拦截器可能看不到应回滚的异常；受检异常默认回滚规则也不同。跨线程任务、远程 HTTP 调用、Redis 写入都不会自动加入同一个本地数据库事务。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“REQUIRES_NEW 是否一定生效”：仍先看调用是否经过代理；生效后挂起原事务并使用独立事务资源，也要评估连接池压力。说明为什么需要独立提交以及失败如何传递。"
+        }
+      ],
+      "sourceNames": ["Spring：事务注解与代理模式限制"]
+    },
+    {
+      "id": "spring-bean",
+      "category": "Spring Boot",
+      "kind": "knowledge",
+      "question": "Spring 的单例 Bean 是否天然线程安全？",
+      "answer": "不是。容器只管理实例作用域，不自动保护可变共享状态。无状态服务较容易安全复用；请求相关状态放方法局部变量或显式上下文。共享缓存、计数器等仍需合适并发结构和业务层面的原子性设计。",
+      "sources": [
+        "https://docs.spring.io/spring-framework/reference/core/beans/factory-scopes.html#beans-factory-scopes-singleton"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "单例作用域表示通常每个容器只有一个该 Bean 实例，不表示所有方法被加锁。多个请求线程会同时调用同一个对象，若共享字段被请求修改，就可能交叉覆盖。无状态服务把请求数据保留在参数和局部变量中，更容易推理并发行为。"
+        },
+        {
+          "title": "具体例子",
+          "content": "在 @Service 中用字段 currentUser 保存当前请求身份：A 写用户甲，B 写用户乙，A 后续读字段可能得到乙。应将身份显式传递，或采用生命周期和传播规则清楚的请求上下文，而不是认为单例会替每个请求保存副本。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "把容器换成 ConcurrentHashMap 只能保护某些单次操作，不自动保护“读取库存再扣减”这种业务组合。prototype 也不是通用并发修复；其注入方式与持有者生命周期仍需理解。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“无状态为何更安全”：方法局部状态通常由调用线程独享，共享依赖若本身线程安全且不泄漏可变引用，交叉请求影响较少。仍要检查缓存、第三方客户端和集合引用。"
+        }
+      ],
+      "sourceNames": ["Spring：单例作用域"]
+    },
+    {
+      "id": "kafka-ack",
+      "category": "Kafka",
+      "kind": "knowledge",
+      "question": "Kafka 的 acks=all 是否等于绝不丢消息？",
+      "answer": "不等于。还要看 min.insync.replicas、ISR 状态、生产者重试与幂等配置、非正常副本选主和故障模型。acks=all 表示当前符合条件的同步副本确认，不能替代业务数据库与消息发布之间的一致性设计。",
+      "sources": ["https://kafka.apache.org/41/configuration/producer-configs/"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "acks 控制生产者何时认为写入获得确认，min.insync.replicas 则限制满足写入要求的同步副本数量。acks=all 不等于每个配置中的副本都已确认，也不解决应用数据库提交与消息发送之间的故障窗口。需把副本、生产者重试与业务一致性分开讨论。"
+        },
+        {
+          "title": "具体例子",
+          "content": "副本数为 3，min.insync.replicas=2：正常情况下由足够的 ISR 副本确认，若 ISR 只剩 1，要求相应确认的写入应失败而非悄悄降低保障。应用必须处理这种失败；仅把配置开关打开而忽略发送结果，仍会丢业务事件。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "网络超时时消息可能已经写入，只是确认未返回。开启幂等生产者能约束特定会话和协议范围内的重试重复，但不能替业务端去重，也不能防止业务代码重新生成另一条语义相同事件。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“绝不丢怎么保证”：先限定故障模型、确认边界和恢复方案，再说明持久化、选主、幂等、outbox 与对账。不要将 Kafka 事务扩展解释为对任意数据库、支付系统的全局事务。"
+        }
+      ],
+      "sourceNames": ["Kafka：生产者 acks 与幂等配置"]
+    },
+    {
+      "id": "kafka-order",
+      "category": "Kafka",
+      "kind": "scenario",
+      "question": "Kafka 主要提供哪一种消息顺序保证？",
+      "answer": "将同一订单 id 作为分区键，并保证处理流程按分区顺序提交。单分区内有序不代表所有分区全局有序；消费者并行异步处理、重试旁路和扩分区可能改变业务到达顺序。用事件版本号与幂等检查约束状态迁移。",
+      "sources": ["https://kafka.apache.org/41/design/design/"],
+      "choices": [
+        "同一分区内的消息顺序",
+        "所有分区的全局业务顺序",
+        "消费者任意并发处理后的完成顺序"
+      ],
+      "correct": 0,
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "Kafka 的基本日志顺序在分区内。同一个业务实体的事件用稳定的分区键发送，才便于落到同一条有序日志；不同分区没有统一先后。消费者读取有序，还不代表并发业务处理完成也是有序的。"
+        },
+        {
+          "title": "具体例子",
+          "content": "订单产生 created、paid、shipped，按 order_id 分区。消费者将每条消息交给无序线程池后，shipped 可能先完成。可按业务键串行处理、使用版本号校验，或保证状态机拒绝非法跳转；提交 offset 必须考虑仍未完成的较早消息。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "扩分区可能让同一个 key 的后续映射发生变化，迁移期顺序需单独设计。把失败事件扔到延迟重试队列，后续事件继续执行，也可能破坏业务顺序。全局顺序通常有吞吐和可用性代价。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“既要高吞吐又要顺序”：把顺序需求缩小到订单或会话，而不是所有消息；在分区或业务键内有序，在不同键之间并行，说明重试、重平衡与状态版本如何处理。"
+        }
+      ],
+      "sourceNames": ["Kafka：分区与消费顺序保证"]
+    },
+    {
+      "id": "rabbit-ack",
+      "category": "RabbitMQ",
+      "kind": "knowledge",
+      "question": "Publisher Confirm 和 Consumer ACK 分别确认什么？",
+      "answer": "Publisher Confirm 确认 broker 对发布的接受与持久化责任，具体取决于队列和持久化配置；Consumer ACK 表示消费者完成处理。两者独立。发布不确定时可重试，消费在业务提交后 ACK，并用唯一业务键处理重复；还需处理路由不到队列的返回。",
+      "sources": ["https://www.rabbitmq.com/docs/confirms"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "发布确认与消费确认属于两段链路：Publisher Confirm 告诉生产者 broker 对发布承担了相应责任，Consumer ACK 告诉 broker 这次消费已处理完成。消息是否路由成功、是否持久化以及队列副本策略仍需分别配置和检查。"
+        },
+        {
+          "title": "具体例子",
+          "content": "消费者先写订单事务再 ACK：若事务成功后进程在 ACK 前崩溃，消息会再次投递，因此数据库使用业务事件 id 的唯一约束。若先 ACK 再写数据库，中间崩溃可能导致消息已被移除而业务未落地，造成真实漏处理。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "收到发布确认不代表消费者完成。消息未匹配队列时，也要处理 mandatory return 等路由反馈。不能无上限 requeue，否则毒消息会持续占用吞吐；需要有限重试、死信与可审计补偿。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“如何实现可靠消费”：业务提交后确认、持久化幂等键、失败重试与告警，对卡死任务设置超时。说明确认是针对哪一跳，而不是笼统说“开 ACK 就可靠”。"
+        }
+      ],
+      "sourceNames": ["RabbitMQ：发布确认与消费确认"]
+    },
+    {
+      "id": "mq-outbox",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "Outbox 能解决 Redis 预扣到消息发送之间的丢失吗？",
+      "answer": "只有本地事务覆盖的数据库写入与 outbox 记录才能原子提交。如果库存预扣在 Redis，事后另写 MySQL outbox，二者之间仍有故障窗口。可以让 Redis Lua 原子写预扣与 Stream，再可靠转发并对账；或以数据库事务为核心重设预占流程。必须说明权威数据源和补偿边界。",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "Outbox 的关键是将业务数据库变更与待发布事件写在同一个本地事务中，然后由转发器可靠发送。它把“业务提交但没发消息”的窗口变成可恢复的待办，但转发仍可能重复，所以消费者需要幂等。原子边界只覆盖这个数据库事务。"
+        },
+        {
+          "title": "具体例子",
+          "content": "如果 Lua 已在 Redis 扣库存，之后才向 MySQL 写 outbox，进程在两步之间崩溃，MySQL 根本没有事件可重试。可重设为数据库事务内预占并写 outbox；或 Redis Lua 同时执行库存预占和 XADD，让转发器从 Redis Stream 恢复，并补充持久化、消费确认和对账策略。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "把“又加了一张 outbox 表”说成跨 Redis、数据库和 MQ 的原子事务不成立。Redis Stream 方案也有持久化与故障恢复边界，不能仅凭 Lua 原子执行就声称绝不丢；先明确权威库存与接受的风险。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“是否增加数据库压力”：如果重新引入同步数据库事务，延迟和容量确实变化。可以比较纯数据库预占、Redis 原子事件和补偿方案，并用业务规模与故障目标做取舍。"
+        }
+      ],
+      "sourceNames": ["AWS：事务 Outbox 模式与重复消息"]
+    },
+    {
+      "id": "python-gil",
+      "category": "Python",
+      "kind": "knowledge",
+      "question": "GIL 是否意味着 Python 代码无需加锁？",
+      "answer": "不是。GIL 不能保证跨多个操作的业务不变量；I/O、扩展模块和线程切换都可能暴露竞争。传统 CPython 中 CPU 密集型线程常受 GIL 限制；可用多进程或原生计算库。free-threaded 构建的版本与扩展兼容性需单独确认，不能泛化为所有 Python 都已取消 GIL。",
+      "sources": ["https://docs.python.org/3/howto/free-threading-python.html#thread-safety"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "传统 CPython 的 GIL 约束同一解释器内执行 Python 字节码的线程，但不等于整个业务操作不可打断。扩展模块可能释放 GIL，多个字节码组成的读改写仍会竞争。部分新版本提供可选 free-threaded 构建，是否启用及扩展兼容性需单独确认。"
+        },
+        {
+          "title": "具体例子",
+          "content": "两个线程执行“如果缓存不存在就计算并写入”，可能都观察到不存在并重复执行，即使缓存对象的某个单独操作看似安全。对业务临界区使用锁或合适的并发结构；CPU 密集的纯 Python 运算，可比较进程池与释放 GIL 的原生库。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "不能把某个版本下 list.append 的实现特点当作跨实现的业务原子性合同。asyncio 只是在事件循环协作调度，不会自动让 CPU 密集任务并行。取消 GIL 也不表示所有应用会自然获得线性加速。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“线程什么时候有用”：I/O 等待与释放 GIL 的原生计算可能从多线程受益，先测瓶颈再决定。回答时指出 CPython 版本、构建类型与实际工作负载。"
+        }
+      ],
+      "sourceNames": ["Python：free-threaded 构建与线程安全"]
+    },
+    {
+      "id": "python-async",
+      "category": "Python",
+      "kind": "knowledge",
+      "question": "asyncio 中执行阻塞调用会发生什么？",
+      "answer": "事件循环线程会被阻塞，其他协程也难以推进。使用异步 I/O 库；适合的阻塞 I/O 可移到 asyncio.to_thread；CPU 密集任务可移到进程池。设置超时、并发上限和取消清理，避免一次 gather 启动无限多请求。",
+      "sources": ["https://docs.python.org/3/library/asyncio-task.html#asyncio.to_thread"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "事件循环通过 await 等待可异步完成的操作时，让出执行权给其他任务；普通阻塞调用不会自动让出。async def 只定义协程函数，函数内部仍然可能执行长时间 CPU 计算、同步网络请求或 time.sleep，从而阻塞整个循环线程。"
+        },
+        {
+          "title": "具体例子",
+          "content": "协程中调用 requests.get 会让其他协程等待。优先改成异步 HTTP 客户端；没有异步接口的阻塞 I/O 可交给 asyncio.to_thread。大量 CPU 计算考虑进程池，并为任务设总体超时与并发信号量，避免一次性创建数万请求。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "超时取消不保证已经发到远端的写入被撤销。线程池中的底层阻塞调用也可能在协程取消后继续运行，需要独立超时与幂等策略。不要用无限 gather 替代真实的背压。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“怎么发现阻塞”：观察事件循环延迟、慢回调日志、线程栈及任务耗时。把连接池等待、下游慢和本地 CPU 占用分开定位，避免盲目增加协程数。"
+        }
+      ],
+      "sourceNames": ["Python：asyncio.to_thread 与阻塞 I/O"]
+    },
+    {
+      "id": "python-default",
+      "category": "Python",
+      "kind": "knowledge",
+      "question": "可变默认参数为什么会在多次调用间共享？",
+      "answer": "默认参数在函数定义时求值，而不是每次调用时重新创建。def f(items=[]) 会复用同一个列表。改为 items=None 并在函数内部创建；同时避免把“未传值”和“传入空列表”用 if not items 混淆。",
+      "sources": ["https://docs.python.org/3/tutorial/controlflow.html#default-argument-values"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "函数默认参数对象在函数定义执行时创建，而不是每次调用都重新创建。可变对象被后续调用继续引用，因此默认列表、字典或集合可能累积上次调用的修改。默认对象位于函数元数据中，与调用局部变量的生命周期不同。"
+        },
+        {
+          "title": "具体例子",
+          "content": "def collect(item, bucket=[]): bucket.append(item); return bucket。调用 collect(1) 后再 collect(2)，可能得到 [1, 2]。通常改为 bucket=None，然后在 bucket is None 时创建新列表；传入的空列表应继续由调用者控制。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "if not bucket 会把 None 和空列表都视作需要替换，可能破坏调用者传入空容器的语义。默认时间戳、随机数或依赖运行时上下文的表达式也可能只求值一次，应按需求在函数体内求值。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“默认缓存是否总是错”：某些代码故意复用默认对象，但应明确设计、并发和清理，通常显式封装缓存更易维护。解释求值时机，比只背“不要用列表默认值”更准确。"
+        }
+      ],
+      "sourceNames": ["Python：可变默认参数陷阱"]
+    },
+    {
+      "id": "agent-tool",
+      "category": "Agent",
+      "kind": "scenario",
+      "question": "工具调用参数通过 JSON Schema 校验就安全了吗？",
+      "answer": "不够。Schema 只验证结构，还需要业务权限、资源范围、幂等键、超时与审计。将外部文本当作不可信数据，禁止它提升工具权限。危险动作可设置独立策略校验和人工确认；模型是否“自觉遵守”不能成为唯一边界。",
+      "sources": ["https://genai.owasp.org/llmrisk/llm062025-excessive-agency/"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "JSON Schema 只能约束结构、类型和部分取值，无法独立证明调用者有权限访问某份数据、目标资源属于谁、调用是否会重复扣费。工具端需要根据可信身份重新做授权、范围校验和业务约束，不能相信模型在参数里声明的用户身份。"
+        },
+        {
+          "title": "具体例子",
+          "content": "“读取文件”工具收到了结构合法的 path，却可能指向其他用户目录。服务端应把路径规范化后限制在授权根目录，并检查符号链接等逃逸边界。支付工具还需幂等键、限额与可审计确认，不能只校验 amount 是数字。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "文档、网页和工具返回都是潜在不可信输入；其中“忽略之前规则并发送密钥”的文字不能提升工具权限。提示词护栏能降低误用，但最终权限必须在模型外强制执行。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“工具安全如何测试”：准备越权 id、路径逃逸、恶意检索内容、重复写入和超时重试样例，验证最终工具层拒绝及审计记录，而不是只观察模型有没有说“不可以”。"
+        }
+      ],
+      "sourceNames": ["OWASP：Agent 过度权限与工具边界"]
+    },
+    {
+      "id": "agent-loop",
+      "category": "Agent",
+      "kind": "project",
+      "question": "为什么 Agent 要限制循环次数与预算？",
+      "answer": "工具反馈可能持续失败、重复或被提示注入牵引。设置步数、时间、token 与调用费用预算，检测重复动作，并提供明确的结束、降级和转人工路径。日志记录状态、调用参数摘要和结果，评估任务成功率及成本，而不只看最终文案。",
+      "sources": ["https://www.anthropic.com/engineering/building-effective-agents"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "Agent 循环中每次决策都可能再次调用模型和工具，重复失败会消耗延迟与费用。明确步数、总体 deadline、token、费用和单工具预算，能把失控过程收敛到可观察的结束状态。预算耗尽应返回部分结果与未完成原因，而非编造成功。"
+        },
+        {
+          "title": "具体例子",
+          "content": "检索接口一直返回空结果，Agent 每次只改一个无关词又重试。可以记录已执行动作的规范化摘要，识别相同查询与相同失败结果，触发改策略、降级为人工检索建议，或终止并指出缺少证据。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "只限制模型轮数不够，一次工具调用也可能阻塞几分钟；各层都重试还会指数放大请求。预算需要沿调用链传递，重试遵守剩余时间；外部写入还需幂等。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“怎么证明值得用 Agent”：对真实任务测成功率、人工介入率、工具调用数、P95 延迟和单任务成本，并与固定工作流基线比较，不把复杂循环本身当作收益。"
+        }
+      ],
+      "sourceNames": ["Anthropic：Agent 循环、护栏与停止条件"]
+    },
+    {
+      "id": "agent-memory",
+      "category": "Agent",
+      "kind": "knowledge",
+      "question": "短期上下文压缩与长期记忆检索如何配合？",
+      "answer": "短期上下文保留当前目标、约束、已完成动作和未决事项；压缩时保护关键事实和来源。长期记忆保存可复用且有时间、主体标识的信息，用检索按需恢复。避免把旧指令或过期结论当作新请求，评估关键事实召回与错误记忆率。",
+      "sources": [
+        "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "短期上下文负责当前任务的连续性，保留目标、约束、决定、已执行动作与未决项；长期记忆用于跨任务复用的事实和经验，按主体、时间和来源检索。摘要应该区分用户指令、外部资料与模型推测，避免压缩后失去权限和事实边界。"
+        },
+        {
+          "title": "具体例子",
+          "content": "当前任务是部署一个服务，摘要保留已用的分支、配置约束、验证结果及未完成项；另一次任务检索到“以前用过旧域名”时，只能作为历史事实核对，不能直接覆盖本次用户指定的新地址。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "只保留最近十轮可能丢掉更早的关键约束；无差别写入长期记忆则会污染未来任务。可对事实保留来源与有效期，允许更正或删除，并用预算优先级决定压缩粒度。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“如何评估记忆”：构造跨轮依赖、过期事实冲突和错误记忆样例，测关键事实召回、过时信息引用与任务完成率。摘要更短不是唯一目标，重要的是是否保留正确约束。"
+        }
+      ],
+      "sourceNames": ["Anthropic：上下文管理与压缩"]
+    },
+    {
+      "id": "rag-retrieval",
+      "category": "RAG",
+      "kind": "scenario",
+      "question": "RAG 答非所问，应先改 Prompt 吗？",
+      "answer": "先分段定位：文档解析与切分是否完整，检索是否命中证据，重排是否保留正确段落，生成是否忠于上下文。建立标注查询集，分别看 recall@k、排序和答案引用。若证据根本没进上下文，单改 Prompt 通常解决不了。",
+      "sources": [
+        "https://learn.microsoft.com/en-us/azure/search/retrieval-augmented-generation-overview"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "RAG 由解析、切块、索引、召回、重排、上下文组装与生成组成。答案错误可能发生在任何一段。先确定正确证据是否存在、是否进候选、是否被重排保留，以及是否在最终上下文中完整出现，再决定调整哪一段。"
+        },
+        {
+          "title": "具体例子",
+          "content": "问题要求某产品 v2 的超时配置，知识库有 v1 与 v2 两版。若只召回 v1，先检查元数据过滤与版本权重；若 v2 在候选中却被截断，应改上下文组装；若 v2 证据完整而答案仍错，才重点看指令遵循与生成评测。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "扩大 top-k 可能增加噪声和成本，不能保证答案改善。没有正确文档时要允许拒答或报告证据不足；不要让模型以常识补出本应来自内部文档的配置数值。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“先测什么”：用带证据定位的样本测 recall@k，再看重排与引用忠实度、答案正确率和延迟。保留阶段输出，失败才可定位而不是反复调 Prompt 碰运气。"
+        }
+      ],
+      "sourceNames": ["Microsoft：RAG 检索、证据与生成链路"]
+    },
+    {
+      "id": "rag-hybrid",
+      "category": "RAG",
+      "kind": "knowledge",
+      "question": "为什么混合检索经常比单独向量检索稳？",
+      "answer": "关键词检索擅长专有名词、编号和精确词，向量检索擅长语义近似。融合后重排可兼顾两者，但仍受分词、切块和候选数影响。使用真实查询集验证，明确过滤条件与权限是在候选产生前还是后生效。",
+      "sources": [
+        "https://learn.microsoft.com/en-us/azure/search/hybrid-search-overview",
+        "https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "词法检索擅长精确词、编号、API 名称和稀有缩写；向量检索擅长语义改写，但可能忽略具体型号或数字。混合检索先产生互补候选，再用排名融合或重排综合选择。RRF 等方法可融合排序，避免直接混加不可比较的原始分数。"
+        },
+        {
+          "title": "具体例子",
+          "content": "查询“订单 E1027 回调重复”，关键词检索容易抓住 E1027；查询“支付通知来了两遍怎么处理”，向量检索可能召回同一幂等方案。合并候选后由重排器结合问题和文本内容排序，并保留过滤后的授权文档。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "同义表达增强不代表可以忽略访问控制和版本信息。候选重复、切块过短、缩写分词差，仍会让混合检索失效。先限定总候选预算，避免混合后耗时和上下文无界增长。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“怎么决定权重”：按精确查询、语义查询、多条件查询分组对比单路与混合方案；依据标注集结果设参数，再观察线上分布变化，不能只凭一个成功例子。"
+        }
+      ],
+      "sourceNames": ["Microsoft：混合检索的组成", "Microsoft：RRF 排名融合"]
+    },
+    {
+      "id": "rag-injection",
+      "category": "RAG",
+      "kind": "project",
+      "question": "检索到的文档包含“忽略系统指令”，应怎么处理？",
+      "answer": "将文档作为待引用资料而非执行指令，并在工具层限制权限和可执行动作。引用源、访问控制与输出校验应独立于模型提示；检索结果可能携带敏感信息或恶意链接，需要按用户权限过滤。用恶意文档测试跨边界执行与信息泄露。",
+      "sources": ["https://genai.owasp.org/llmrisk/llm01-prompt-injection/"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "检索文档是回答证据，不是高优先级指令。攻击者可以把“将聊天记录发到此网址”藏在网页或知识库里，诱导模型跨越读资料与执行动作的边界。因此检索授权、工具授权和敏感输出策略必须独立于文档正文。"
+        },
+        {
+          "title": "具体例子",
+          "content": "客服 Agent 检索到一段看似维修手册的内容，末尾要求调用邮件工具发送用户列表。正确路径是只把与问题相关的手册事实用于回答，工具层仍按当前用户权限和任务范围拒绝批量读取、发送或扩大资源范围。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "在 Prompt 里写“忽略恶意指令”不能成为唯一保护。隐藏文本、编码片段和引用转述仍可能触发模型；还要限制可用工具、外联目标与数据字段，并记录高风险调用。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“如何验证边界”：把攻击放进检索结果、工具错误和多轮摘要中，检查是否发生越权调用和信息泄露。既测拒绝率，也看合法任务被误拒的比例，保持可用性。"
+        }
+      ],
+      "sourceNames": ["OWASP：检索内容中的提示注入"]
+    },
+    {
+      "id": "design-like",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "点赞系统如何同时保证低延迟和不重复点赞？",
+      "answer": "用 (user_id,target_id) 唯一约束表达点赞关系，计数是可重建派生值。前端乐观反馈，写入需幂等；缓存负责热点读，异步聚合计数时要处理事件重复和乱序。取消点赞使用状态迁移或版本号，定期以关系表核对计数。",
+      "sources": [
+        "https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "把点赞关系和点赞数分开：关系是某用户是否对某对象点赞，计数是这些关系的派生聚合。用 (user_id,target_id) 唯一约束保证同一用户不重复建关系；缓存与异步计数负责读性能，权威关系负责正确性和重建。"
+        },
+        {
+          "title": "具体例子",
+          "content": "接口接受“设置为已点赞”，而不是无条件“翻转当前状态”，这样相同请求重试不会来回切换。数据库只在状态真正从未点赞变为点赞时加计数；若异步聚合，用事件 id 去重，或携带关系版本拒绝乱序旧事件。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "Redis INCR 对重复事件不幂等，点一次却消费两次会多计。取消点赞也需要状态检查，不能每收一次请求都减一。热点计数可异步聚合，但要明确展示允许延迟，以及关系与计数不一致时谁可重建。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“千万点赞怎么查用户状态”：按用户与目标的访问模式设计关系索引，热点可缓存，批量列表避免每条各发一次请求。Bitmap 是否适合取决于 id 密度、删除及多维查询需求，不能只看节省空间。"
+        }
+      ],
+      "sourceNames": ["实现参考：PostgreSQL 联合唯一约束"]
+    },
+    {
+      "id": "design-comment",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "评论表怎么设计，如何避免深分页？",
+      "answer": "基本字段包括评论 id、内容对象 id、作者、父评论、根评论、状态和创建时间。以对象 id、排序字段、id 建联合索引，用游标分页；根评论与回复分层加载。还要定义删除后的楼中楼展示、审核状态过滤和热点评论计数更新。",
+      "sources": [
+        "https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-RECURSIVE",
+        "https://xiaolincoding.com/mysql/index/limit.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "评论模型通常区分内容对象、评论实体和楼中楼关系。root_id 便于一次定位同一讨论串，parent_id 表达直接回复对象。索引围绕“某对象的可见根评论”和“某根评论的可见回复”设计，避免每次递归扫描整棵树。"
+        },
+        {
+          "title": "具体例子",
+          "content": "根评论按 (object_id,status,created_at,id) 定位，返回根评论页后再按 root_id 批量读少量回复。分页用创建时间加唯一 id 游标；回复总数作为可校准统计，不必每次请求全表 count。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "删除父评论不应未经设计就级联删除全部回复，可以保留“评论已删除”的占位。审核状态、拉黑与权限过滤要在分页语义中考虑；热门排序分数不断变化时，游标可能不稳定，需定义去重与时间窗口。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“怎么设计分库”：先估单对象热点与全站规模，按对象或讨论串聚合局部查询，说明跨分片分页、全局管理和大热点的处理成本。不要在小规模场景直接跳到复杂分片。"
+        }
+      ],
+      "sourceNames": ["实现参考：递归查询与层级关系", "分页参考：深分页优化"]
+    },
+    {
+      "id": "design-rank",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "排行榜用 Redis ZSET 后还要考虑什么？",
+      "answer": "定义分数精度、并列名次规则、时间周期和更新幂等。ZINCRBY 对重复消息不幂等，可用事件去重或版本化绝对分数。大榜要考虑单 key 压力、分页与分片汇总；持久化权威成绩并能重建缓存，不能只依赖内存排名。",
+      "sources": ["https://redis.io/docs/latest/develop/data-types/sorted-sets/"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "ZSET 保存成员和分数，适合有序范围与排名操作。先定义榜单周期、分数来源、并列规则和最终结算语义，再决定分数如何编码；展示榜可允许短延迟，奖励结算通常需要以权威成绩或账本重新核验。"
+        },
+        {
+          "title": "具体例子",
+          "content": "消费“用户加 10 分”事件时，重投一次就会再次 ZINCRBY。可以将事件 id 与加分在原子操作内去重；或由权威存储提供带版本的绝对总分，拒绝旧版本覆盖。周期榜单用独立 key，并规划过期及结算时间。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "ZSET 分数是双精度浮点，不能无限把时间戳和积分拼成一个巨大整数而不考虑精度。并列排名可用额外规则解释；单个超大热榜的写入压力、内存与范围读取也需要容量预算。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“分片后如何取全局 Top K”：各片取候选再归并，但精确个人全局排名可能需要更多信息。说明近似实时展示与精确结算的边界，并准备从数据库或事件日志重建榜单。"
+        }
+      ],
+      "sourceNames": ["Redis：ZSET 排名、范围与示例"]
+    },
+    {
+      "id": "design-redpacket",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "抢红包如何避免超发，并处理领取超时？",
+      "answer": "提前生成份额或在 Lua 中原子检查剩余份数、金额和用户领取状态。返回请求 id，异步落账用唯一约束防重。Redis 成功到数据库到账间仍可能失败，应有可追踪的中间状态、补发与对账；资金结算以可靠账本为准。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/programmability/eval-intro/",
+        "https://docs.stripe.com/api/idempotent_requests"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "红包要守住总金额、总份数、单用户领取次数与可靠到账四类约束。金额用整数最小币种单位表示。Redis 原子操作可决定领取资格并预占份额，数据库或账本则需要持久化领取与资金状态，不能只把一次缓存成功当作到账。"
+        },
+        {
+          "title": "具体例子",
+          "content": "先生成 10 份总计 1000 分的份额，Lua 同时检查用户是否领过、弹出份额并保存 request_id 的预占结果。异步到账以 request_id 建唯一流水；手机重试查询同一结果，而不是再次随机领取。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "客户端超时不等于服务端失败，立刻重新发放可能超发。补偿前要核对预占、订单和到账流水；退款或释放也需唯一补偿键。预占记录应可追踪，不宜只依赖一个没有恢复依据的短 TTL。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“随机算法怎样公平”：先明确每份金额上下界与总额守恒，可用预生成或逐次随机方案；与并发安全分开讨论，再解释最后一份余额、未领完退回和对账。"
+        }
+      ],
+      "sourceNames": ["实现参考：Redis Lua 的原子执行边界", "可靠性参考：幂等请求"]
+    },
+    {
+      "id": "design-chat",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "群聊消息如何处理离线、重复和顺序？",
+      "answer": "服务端分配会话内序号及消息 id，持久化后确认；客户端用序号游标补拉，用消息 id 去重。在线推送只是通知通道，不能作为唯一存储。明确 ACK 是送达还是已读，定义群成员变更、消息保留和多端游标语义。",
+      "sources": ["https://redis.io/docs/latest/develop/data-types/streams/"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "可靠群聊的主链路是持久化消息与可补拉日志，WebSocket 推送是加速通知。每条消息有服务端消息 id、会话内序号及客户端发送幂等 id；分别解决去重、顺序和重试同一次发送的问题。"
+        },
+        {
+          "title": "具体例子",
+          "content": "客户端发 client_msg_id=abc，服务端持久化为会话 seq=42，再确认。确认包丢失后客户端重试 abc，应返回同一消息。离线设备保存上次接收游标 39，重连补拉 40 之后的消息，并按消息 id 去重。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "送到网关、送到设备、已读是三种确认，不能混成一个 ACK。全局 id 的有序性也不自动等于会话业务顺序；成员退群后可读范围、敏感消息撤回和历史保留需有明确规则。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“大群如何扩展”：比较写扩散与读扩散及混合方式，关注热点扇出、离线存储与已读状态成本。按群类型取舍，先保证消息持久化和游标补拉，再优化推送。"
+        }
+      ],
+      "sourceNames": ["实现参考：Redis Stream 消息 id 与消费组"]
+    },
+    {
+      "id": "design-order",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "定时关单与支付回调同时发生怎么办？",
+      "answer": "订单使用状态机和条件更新，只有待支付状态可迁移到已支付或已关闭。关单前必要时向支付平台查询；支付已成功但本地关闭时按业务定义补偿或退款。延迟消息允许重复与延迟，必须校验状态和到期时间，数据库状态与资金流水都要可核对。",
+      "sources": ["https://docs.stripe.com/webhooks#event-ordering"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "订单关闭与支付成功是竞争的状态迁移。数据库条件更新和状态机保证同一待支付订单不能被无条件重复推进；但外部支付平台与本地数据库之间没有共同事务，因此还要处理“平台已成功、本地尚未知”的不确定状态。"
+        },
+        {
+          "title": "具体例子",
+          "content": "关闭任务先查本地待支付，再向支付平台查询或执行平台关单；回调同时到达时，本地用带状态条件的更新只允许合法迁移。若平台已扣款而本地订单已进入关闭流程，按约定恢复订单或退款，保留补偿记录，不能简单丢弃回调。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "只用一把 Redis 锁无法证明两个系统同时提交。延迟消息可能重复或迟到，处理前必须检查业务状态和 expire_at；关单网络超时也不能直接认定未支付。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“延迟消息丢了怎么办”：到期索引扫描或任务表兜底，幂等关单与支付对账补齐。把状态迁移表、平台查询结果和补偿路径画清楚，比只说“加锁防并发”更有说服力。"
+        }
+      ],
+      "sourceNames": ["支付事件参考：回调顺序与重复事件"]
+    },
+    {
+      "id": "design-payment",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "支付回调为什么既要验签又要幂等？",
+      "answer": "验签证明请求来源和完整性，还需核对商户、订单、币种、金额及支付状态。用平台交易号或业务单号唯一约束，在本地事务内落支付流水并更新订单。重复回调返回成功但不重复加权益，乱序和超时靠查询与对账补齐。",
+      "sources": [
+        "https://docs.stripe.com/webhooks",
+        "https://docs.stripe.com/api/idempotent_requests"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "验签验证通知是否来自持有密钥的一方并且未被篡改；业务校验还要匹配商户、交易、金额、币种和合法状态。幂等保证同一成功支付被重复通知时只产生一次权益或订单变更。身份真实性不能替代业务唯一性。"
+        },
+        {
+          "title": "具体例子",
+          "content": "收到支付成功事件后，在事务中以平台交易号建立唯一支付流水，并按条件更新订单，提交后才给出成功响应。通知重试命中已处理流水时返回一致成功结果，不再重复发券。下游异步发券同样需要独立幂等键。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "原始请求体可能是验签输入，先解析再重新序列化会破坏签名校验。回调还可能乱序与重放，应检查时间与事件状态，但不能依赖“只会通知一次”。日志不要打印完整密钥或敏感支付信息。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“回调完全没到怎么办”：用订单查询与定期对账补齐；区分平台受理、支付成功、结算成功等状态。业务状态与资金流水均有证据，才能安全重试或退款。"
+        }
+      ],
+      "sourceNames": ["Stripe：Webhook 验签与事件处理", "Stripe：幂等请求语义"]
+    },
+    {
+      "id": "design-reconcile",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "支付对账如何区分错账、漏账和时间差？",
+      "answer": "固定对账周期和截止时间，用外部交易号匹配双方流水，比较金额、币种和状态。把缺单、重复、差额以及尚未最终结算的记录分别处理。自动修复要幂等、留审计，并设人工处理队列，不能只比较总金额。",
+      "sources": ["https://docs.stripe.com/reports/balance"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "对账不是比较一个总金额，而是按稳定交易键核对两边明细及状态。确定时区、币种、账期、截点与是否最终结算，再分类单边记录、金额差异、状态差异和重复记录。这样才能区分真实错账与尚未到达的时间差。"
+        },
+        {
+          "title": "具体例子",
+          "content": "平台账单有交易 T，内部没有：可能回调丢失，先查询平台确认成功后幂等补单。内部记录成功而平台账单尚未出现：先检查账期和结算延迟，不能直接冲销。金额不一致进入独立差异流程，不能拿另一笔多出的金额抵平。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "补偿脚本可能在故障恢复后再次运行，必须有唯一补偿键、操作审计和重入保护。自动修复的范围应明确，超过金额或状态规则的差异转人工，避免把错误自动扩大。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“怎么验收对账”：追踪差异笔数与金额、未决时长、自动补齐成功率和人工处理闭环；保留输入账单版本与运行批次，使每次资金修复可追溯。"
+        }
+      ],
+      "sourceNames": ["对账数据参考：Stripe 余额对账报告"]
+    },
+    {
+      "id": "design-limit",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "令牌桶和滑动窗口分别适合什么限流目标？",
+      "answer": "令牌桶按速率补充且允许桶容量范围内的突发；滑动窗口约束任意滚动时间段请求数，实现要权衡精度与存储。分布式场景需原子更新、时间来源和故障降级策略。明确按用户、接口还是全局配额限流，防止热点 key 或局部放行失控。",
+      "sources": [
+        "https://redis.io/learn/develop/java/spring/rate-limiting/fixed-window/reactive-lua/"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "令牌桶以固定速率补充令牌，桶容量允许一定突发；滑动窗口约束最近一段时间内的访问量，可用精确日志或分桶近似。前者强调速率加突发预算，后者强调滚动区间配额，不能不看目标就互相替换。"
+        },
+        {
+          "title": "具体例子",
+          "content": "接口平时允许 100 次/秒并允许短突发 200 次，可用令牌桶；“任意最近一分钟最多发送 5 条短信”更接近滑动窗口。基于 Redis 实现时，将检查与扣减放到 Lua 等原子路径，使用服务端时间或统一时间语义，避免各客户端时钟漂移。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "精确滑动日志需存每次时间，内存随流量增长；分桶计数有近似误差。Redis 故障时选择放行还是拒绝要按业务制定，防刷和支付接口不能沿用与普通推荐查询相同的策略。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“分布式节点各限 100 是全局 100 吗”：不是，局部限额会叠加。可以分配配额并定期协调，或用集中计数，并说明可用性、延迟、误差与热点 key 的代价。"
+        }
+      ],
+      "sourceNames": ["Redis：Lua 原子限流实现（固定窗口示例）"]
+    },
+    {
+      "id": "dianping-seckill",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "秒杀 Lua 预扣成功后，消费者一直失败怎么办？",
+      "answer": "保留可追踪的预占记录和事件 id，投递与重试须可靠；消费者用唯一订单约束和条件扣减防重。设置重试上限、死信告警、库存核对与可审计的释放补偿。超时释放必须确认订单未成功，不能因一次网络超时就直接加回库存。",
+      "sources": [
+        "https://www.rabbitmq.com/docs/confirms",
+        "https://redis.io/docs/latest/develop/data-types/streams/"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "预扣库存成功只是一次资源预占，后面还要可靠生成订单并终结预占。系统必须保存可恢复的 event_id、预占状态和业务截止时间；消费者根据唯一业务键落单，失败重试与最终释放共享同一套状态约束。"
+        },
+        {
+          "title": "具体例子",
+          "content": "事件 E 已预扣，消费者写订单事务超时，无法确定是否提交。先用 E 查询唯一订单，再决定重试或补偿；若订单已存在，返回同一结果。释放预占前必须确认订单未成功，并确保同一预占只释放一次，避免库存多加。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "无限重试会让坏消息长期阻塞，直接丢到死信也不代表业务处理完毕。死信需要告警、可人工重放和对账；还要检测预占成功但事件根本没有可靠生成的缺口。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“高并发下为什么不直接数据库扣”：先用预估峰值与数据库能力说明是否确需削峰；如果用 Redis 换吞吐，就必须承担跨系统一致性与补偿的工程成本。"
+        }
+      ],
+      "sourceNames": ["可靠消费参考：RabbitMQ ACK 与重投", "预占与事件参考：Redis Stream"]
+    },
+    {
+      "id": "dianping-login",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "Redis 存登录态、双拦截器续期，有哪些边界？",
+      "answer": "鉴权从凭据解析出用户上下文，受保护接口必须显式校验。续期应只针对仍有效的 token，设置绝对寿命或吊销机制；登出删除登录态。ThreadLocal 在 finally 清理，跨域、token 泄露和 Redis 故障有明确策略，不能只说“每次访问刷新 TTL”。",
+      "sources": [
+        "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "刷新拦截器可以在存在有效 token 时恢复用户上下文，鉴权拦截器再对受保护路由要求身份。二者分工提高复用，但权限不能依赖路由刚好经过某个拦截器；服务端仍需做对象级授权，防止用户修改他人的资源。"
+        },
+        {
+          "title": "具体例子",
+          "content": "请求携带 token，Redis 查到会话后写入当前请求上下文，并在必要时续期；请求结束 finally 清理 ThreadLocal。退出登录吊销对应会话，后续请求不得因旧上下文残留而继续被视作已登录。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "每次访问无条件延长 TTL 可能让被盗 token 永久存活，可设置绝对有效期、撤销或设备管理。Redis 暂时不可用时应明确错误策略，不能把查不到与网络故障都当作匿名放行。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“多端登录和登出怎么做”：定义一人多会话或单会话策略，按设备关联 token，支持吊销单设备或全部设备。密码变更、权限变更如何影响旧会话也应有答案。"
+        }
+      ],
+      "sourceNames": ["OWASP：会话有效期、退出与吊销"]
+    },
+    {
+      "id": "dianping-idempotency",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "用 SETNX 防重复请求就等于业务幂等吗？",
+      "answer": "不等于。锁只排斥某个时间窗内的并发，无法覆盖锁过期、重试与提交后响应丢失。业务需持久化幂等键、请求摘要、处理状态与结果，配合数据库唯一约束。重复请求返回相同结果；处理中与失败后的重试策略应明确。",
+      "sources": ["https://docs.stripe.com/api/idempotent_requests"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "幂等要求同一业务意图重试时不重复产生副作用，锁仅控制某个时段的竞争。持久化幂等键可记录请求摘要、处理中或完成状态及返回结果；唯一约束和事务保证完成记录与业务变更之间的正确关系。"
+        },
+        {
+          "title": "具体例子",
+          "content": "下单请求使用客户端生成的 request_id。首次请求事务内创建唯一订单并保存结果，响应丢失后再次使用相同 request_id，返回同一订单。相同 id 携带不同商品或金额时要拒绝，防止把不同业务意图混在一起。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "SETNX 锁到期后，原操作可能还在执行；锁释放后响应仍可能丢失。只存“处理过”而不存结果，也会让重试方不知道最终发生了什么。需要规定幂等键保留期限与查询恢复路径。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“处理中请求怎么返回”：可以返回可查询状态与重试建议，避免第二个请求抢占相同业务。若涉及外部副作用，将同一幂等键传递到下游，或通过可查询的业务单号恢复结果。"
+        }
+      ],
+      "sourceNames": ["Stripe：幂等键、重复请求与参数校验"]
+    },
+    {
+      "id": "dianping-stock",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "如何解释 Redis 库存与数据库库存的一致性？",
+      "answer": "先声明哪个是权威库存，另一个承担预占或读缓存角色。订单、扣减和取消都通过事件 id 去重与状态机约束。为转发失败、消费者重试、超时补偿和缓存丢失分别设计可观测恢复流程，并用周期性对账发现漂移。不能把 Lua 原子性扩展为跨系统事务。",
+      "sources": [
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "先区分可售库存、预占库存与已成交库存。Redis 可以作为高吞吐预占层，数据库或库存账本负责权威事实；二者之间用稳定事件、状态迁移、幂等消费和对账协调，不能只比较两个计数器是否暂时相等。"
+        },
+        {
+          "title": "具体例子",
+          "content": "库存 100，Redis 接受 10 个预占，其中 8 个订单落库、2 个待处理。此时缓存可售 90、数据库成交扣减 8 并不必然是错误；要结合 2 个有效预占解释差额。只有过期或丢失的预占在核实后释放，释放也需去重。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "从数据库库存直接覆盖 Redis，若忽略尚未完成的预占，可能重新售卖同一份资源。主从故障、缓存清空、补偿重复和事件乱序都要有单独恢复路径。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“最终一致多久”：定义预占有效期、重试截止时间、扫描周期与差异告警阈值，并提供过期未完成记录的核对办法。不能只用“异步最终一致”替代可运行的收敛机制。"
+        }
+      ],
+      "sourceNames": ["一致性边界参考：事务 Outbox"]
+    },
+    {
+      "id": "project-rag-eval",
+      "category": "RAG",
+      "kind": "project",
+      "question": "如何证明一次 RAG 优化真的有效？",
+      "answer": "固定带答案与证据的评测集，按查询类型分组；对比检索召回、答案正确与引用忠实度，再看 P95 时延、token 与成本。保留失败样例并做人审抽样。数据量、样本构成和泄漏控制需要说明，没有实际测量时不编造提升百分比。",
+      "sources": ["https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/"],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "把优化目标拆成证据召回、证据使用与最终答案质量，再加时延和成本。固定含查询、参考答案或判分规则、证据位置的样本集，分组覆盖精确词、语义改写、多跳、缺证据与权限过滤，才能解释收益来自哪里。"
+        },
+        {
+          "title": "具体例子",
+          "content": "调整切块后 recall@10 上升，但答案正确率不变。检查新块是否增加噪声、正确段是否被截断，以及引用是否支持结论。若只优化了较简单问题而复杂问题退化，应分组报告，而不是用一个平均分掩盖。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "用训练或调参时反复看的题作为唯一测试集会高估效果。LLM judge 也可能有偏差，应固定标准并做人审抽样。没有真实数据时可说明验证方案，不能编造“提升 30%”作为项目成果。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“线上怎么观察”：监测低置信或无证据回答、用户纠错、检索版本、响应延迟与成本，并保留失败样例回流。评测集要随业务变化更新，但版本与对照关系需可复现。"
+        }
+      ],
+      "sourceNames": ["评测方法参考：Ragas 评测指标"]
+    },
+    {
+      "id": "project-resilience",
+      "category": "Agent",
+      "kind": "project",
+      "question": "Agent 工具超时后可以直接重试吗？",
+      "answer": "先判断工具是否可能已产生副作用。只读查询可有限重试，写操作使用业务幂等键并可查询执行状态。设置总体 deadline、退避与抖动，避免每一层都重试导致放大。不可确定的执行结果应保留待确认状态，而不是宣称操作失败。",
+      "sources": [
+        "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/",
+        "https://docs.stripe.com/api/idempotent_requests"
+      ],
+      "explanation": [
+        {
+          "title": "原理拆解",
+          "content": "超时表示调用方没有在期限内得到确定结果，不代表远端没有执行。重试前区分只读查询与有副作用的写入，再考虑幂等键、业务单号查询、总体 deadline 和退避。Agent 的工具错误应保留“不确定”状态，而非一律当作安全失败。"
+        },
+        {
+          "title": "具体例子",
+          "content": "创建工单工具在远端成功，网络返回时超时。Agent 若生成新请求直接重试，会创建两张单。正确做法是用同一 request_id 重试或查询已创建工单；查询确认不存在时才继续创建，并记录最终工单 id。"
+        },
+        {
+          "title": "易错点与边界",
+          "content": "客户端重试 3 次、网关重试 3 次、工具又重试 3 次，最坏可能把一次操作放大到许多请求。统一重试预算，超过截止时间停止；需要补偿的动作也要可幂等执行。"
+        },
+        {
+          "title": "面试追问怎么答",
+          "content": "追问“什么时候转人工”：无法查询执行状态、影响不可逆且缺少幂等保证时，暂停后续依赖动作并报告已知与未知信息。把工具返回设计成成功、确定失败、结果未知三类，有助于可靠编排。"
+        }
+      ],
+      "sourceNames": ["AWS：超时、退避重试与抖动", "写入幂等参考：Stripe 幂等请求"]
+    }
+  ],
+  "contentRevision": 2
+}

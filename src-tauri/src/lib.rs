@@ -5,8 +5,6 @@ mod desktop;
 mod error;
 mod llm;
 mod services;
-// Wired into the app by the sync engine in the next step.
-#[allow(dead_code)]
 mod sync;
 mod worker;
 
@@ -31,6 +29,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let db_file = data_dir.join("data.db");
@@ -43,10 +42,12 @@ pub fn run() {
                 }
             };
             services::lists::ensure_builtin(&mut conn)?;
+            services::study::ensure_builtin(&conn)?;
             if let Err(e) = services::backup::daily(&conn, &backup_dir) {
                 eprintln!("grindlog: daily backup failed: {e}");
             }
             let worker_db = db_file.clone();
+            let sync_db = db_file.clone();
             let llm_config = llm::LlmConfig::load(app.path().app_config_dir().ok().as_deref());
             services::normalize::install(app.path().app_config_dir().ok().as_deref());
             let llm_client = Arc::new(llm::LlmClient::new(llm_config));
@@ -67,11 +68,21 @@ pub fn run() {
             let (jobs_tx, jobs_rx) = mpsc::channel();
             app.manage(worker::JobsWake(jobs_tx));
             worker::spawn(app.handle().clone(), worker_db, jobs_rx, llm_client);
+            let sync_gate = sync::SyncGate::default();
+            let (sync_tx, sync_rx) = mpsc::channel();
+            app.manage(sync_gate.clone());
+            app.manage(sync::SyncWake(sync_tx));
+            sync::scheduler::spawn(app.handle().clone(), sync_db, sync_gate, sync_rx);
             Ok(())
         })
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::today,
+            commands::prepare_update,
+            commands::study_snapshot,
+            commands::study_import,
+            commands::study_grade,
+            commands::study_export_pack,
             commands::llm_status,
             commands::list_tasks,
             commands::add_task,
@@ -108,6 +119,13 @@ pub fn run() {
             commands::test_reminder,
             commands::galaxy_nodes,
             commands::galaxy_detail,
+            sync::commands::sync_status,
+            sync::commands::sync_connect,
+            sync::commands::sync_create_key,
+            sync::commands::sync_unlock,
+            sync::commands::sync_now,
+            sync::commands::sync_add_device,
+            sync::commands::sync_disable,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

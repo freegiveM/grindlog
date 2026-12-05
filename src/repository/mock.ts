@@ -670,6 +670,38 @@ export function createMockRepository(
       },
     },
 
+    sync: {
+      async status() {
+        return {
+          stage: 'off',
+          serverUrl: null,
+          deviceId: null,
+          deviceName: null,
+          lastSyncAt: null,
+          lastError: null,
+          pending: 0,
+        };
+      },
+      async connect() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async createKey() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async unlock() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async syncNow() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async addDevice() {
+        throw new Error(DESKTOP_ONLY);
+      },
+      async disable() {
+        throw new Error(DESKTOP_ONLY);
+      },
+    },
+
     reviews: {
       async list() {
         return state.reviews

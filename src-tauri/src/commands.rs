@@ -383,3 +383,46 @@ pub fn galaxy_detail(
 ) -> AppResult<services::galaxy::GalaxyDetail> {
     db.with(|c| services::galaxy::detail(c, &dim, &key))
 }
+
+// ---- card study ----
+#[tauri::command]
+pub fn study_snapshot(db: State<Db>) -> AppResult<services::study::Snapshot> {
+    db.with(|c| services::study::snapshot(c))
+}
+
+#[tauri::command]
+pub fn study_import(db: State<Db>, text: String) -> AppResult<services::study::Pack> {
+    db.with(|c| services::study::import_pack(c, &text))
+}
+
+#[tauri::command]
+pub fn study_grade(
+    db: State<Db>,
+    id: String,
+    rating: services::study::Rating,
+    expected: Option<i64>,
+) -> AppResult<services::study::Progress> {
+    db.with(|c| services::study::grade(c, &id, rating, expected))
+}
+
+#[tauri::command]
+pub fn study_export_pack(db: State<Db>, id: String, path: String) -> AppResult<()> {
+    db.with(|c| {
+        let data = services::study::read_sync(c, true, &id)?
+            .ok_or(AppError::NotFound("knowledge pack"))?;
+        let text =
+            serde_json::to_string_pretty(&data).map_err(|e| AppError::Invalid(e.to_string()))?;
+        std::fs::write(path, text)?;
+        Ok(())
+    })
+}
+
+/// Refuse installation if a consistent pre-update snapshot cannot be made.
+#[tauri::command]
+pub fn prepare_update(db: State<Db>, paths: State<AppPaths>) -> AppResult<()> {
+    db.with(|c| {
+        backup::snapshot(c, &paths.backup_dir, Some("pre-update"))?;
+        crate::db::checkpoint(c)?;
+        Ok(())
+    })
+}

@@ -30,6 +30,8 @@ const TABLES: &[&str] = &[
     "merge_suggestions",
     "topic_stats",
     "jobs",
+    "study_packs",
+    "study_progress",
 ];
 
 /// `meta` keys that describe this database rather than the user's data.
@@ -204,6 +206,7 @@ pub fn import(conn: &mut Connection, data: &Value) -> AppResult<ImportSummary> {
             }
         }
     }
+    super::study::snapshot(&tx)?;
     tx.commit()?;
 
     let count = |from: &str| -> AppResult<usize> {

@@ -7,6 +7,7 @@ import { DIFFICULTY_OPTIONS } from '../features/tasks/labels';
 import { errorMessage, useToday } from '../features/tasks/useTasks';
 import { repo, type NewList, type ProblemList, type ProblemListItem } from '../repository';
 import '../styles/lists.css';
+import { useSyncVersion } from '../lib/useSyncVersion';
 
 type Filter = 'all' | 'todo' | 'done';
 
@@ -45,6 +46,7 @@ function Lists({ today }: { today: string }) {
   const [importing, setImporting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [version, setVersion] = useState(0);
+  const synced = useSyncVersion();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -60,7 +62,7 @@ function Lists({ today }: { today: string }) {
     return () => {
       alive = false;
     };
-  }, [version]);
+  }, [version, synced]);
 
   useEffect(() => {
     if (activeId == null) return;
@@ -72,7 +74,7 @@ function Lists({ today }: { today: string }) {
     return () => {
       alive = false;
     };
-  }, [activeId, version]);
+  }, [activeId, version, synced]);
 
   useEffect(() => {
     if (!notice) return;

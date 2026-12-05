@@ -8,7 +8,7 @@ import { GalaxyCanvas } from '../features/galaxy/GalaxyCanvas';
 import { buildModel, type Entry } from '../features/galaxy/model';
 import { DEFAULT_THEME, getTheme } from '../features/galaxy/theme';
 import { errorMessage } from '../features/tasks/useTasks';
-import { onInsightsUpdated } from '../lib/desktop';
+import { onInsightsUpdated, onSyncUpdated } from '../lib/desktop';
 import { repo, type GalaxyDetail, type GalaxyDim } from '../repository';
 import '../styles/galaxy.css';
 
@@ -79,6 +79,7 @@ export function GalaxyPage() {
   const [meteors, setMeteors] = useState(readMeteors);
 
   useEffect(() => onInsightsUpdated(() => setVersion((v) => v + 1)), []);
+  useEffect(() => onSyncUpdated(() => setVersion((v) => v + 1)), []);
 
   useEffect(() => {
     let alive = true;

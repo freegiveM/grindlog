@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 
+import { startUpdateChecks } from '../features/update/store';
+import { UpdateNotice } from '../features/update/UpdateSection';
+import '../styles/update.css';
 import { Icon } from '../components/Icon';
 import { onQuickEntry } from '../lib/desktop';
 import { applyTheme } from '../lib/theme';
@@ -18,6 +21,8 @@ export function App() {
   const [loc, setLoc] = useState<Location>({ id: ROUTES[0].id });
   const Page = (ROUTES.find((r) => r.id === loc.id) ?? ROUTES[0]).page;
   const navigate: Navigate = (id, day) => setLoc({ id, day });
+
+  useEffect(startUpdateChecks, []);
 
   // The cached theme is applied before render; this syncs it with saved settings.
   useEffect(() => {
@@ -52,6 +57,7 @@ export function App() {
               <span>{r.label}</span>
             </button>
           ))}
+          <UpdateNotice onOpen={() => navigate('settings')} />
         </nav>
         <main className="main">
           {Page && (

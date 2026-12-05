@@ -1,6 +1,6 @@
 [package]
 name = "grindlog"
-version = "0.2.0"
+version = "0.3.2"
 description = "A lightweight offline desktop tracker for daily LeetCode and interview-prep study"
 authors = ["freegiveM"]
 license = "MIT"
@@ -29,6 +29,12 @@ tauri-plugin-dialog = "2.9.0"
 tauri-plugin-notification = "2.8.1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 dotenvy = "0.15"
+grindlog-sync-proto = { path = "../sync/proto" }
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+tauri-plugin-updater = "2"
+
+[dev-dependencies]
+grindlog-sync-server = { path = "../sync/server" }
 
 # See https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

@@ -104,4 +104,4 @@
 - Windows NSIS 安装包
 - WebView2 安装模式：`downloadBootstrapper`
 - 暂无代码签名，SmartScreen 会提示风险，属预期行为
-- 自动更新暂不实现，后续可接入 `tauri-plugin-updater`
+- 应用签名更新与 CI/CD 见 [发布与部署](releases.md)

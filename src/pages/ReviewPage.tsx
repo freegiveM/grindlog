@@ -7,6 +7,7 @@ import { errorMessage, useToday } from '../features/tasks/useTasks';
 import { addDays } from '../lib/date';
 import { repo, type Review } from '../repository';
 import '../styles/review.css';
+import { useSyncVersion } from '../lib/useSyncVersion';
 
 const NOTICE_MS = 2500;
 
@@ -24,6 +25,7 @@ export function ReviewPage() {
 function Reviews({ today }: { today: string }) {
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [version, setVersion] = useState(0);
+  const synced = useSyncVersion();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -36,7 +38,7 @@ function Reviews({ today }: { today: string }) {
     return () => {
       alive = false;
     };
-  }, [version]);
+  }, [version, synced]);
 
   useEffect(() => {
     if (!notice) return;
