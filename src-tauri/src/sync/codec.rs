@@ -31,11 +31,12 @@ pub enum Entity {
     Setting,
     StudyPack,
     StudyProgress,
+    StudyFavorite,
 }
 
 impl Entity {
     /// Parent tables first.
-    pub const ALL: [Entity; 12] = [
+    pub const ALL: [Entity; 13] = [
         Self::Problem,
         Self::Topic,
         Self::Alias,
@@ -48,6 +49,7 @@ impl Entity {
         Self::Setting,
         Self::StudyPack,
         Self::StudyProgress,
+        Self::StudyFavorite,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -64,6 +66,7 @@ impl Entity {
             Self::Setting => "setting",
             Self::StudyPack => "study_pack",
             Self::StudyProgress => "study_progress",
+            Self::StudyFavorite => "study_favorite",
         }
     }
 
@@ -157,7 +160,7 @@ pub fn mark(c: &Connection, entity: Entity, key: &str, op: Op) -> AppResult<()> 
 
 /// Queue every existing synced row for upload (first time sync is enabled).
 pub fn seed_outbox(c: &Connection) -> AppResult<usize> {
-    let sources: [(&str, String, &str); 12] = [
+    let sources: [(&str, String, &str); 13] = [
         ("problem", "frontend_id".into(), "problems"),
         ("topic", TOPIC_KEY.into(), "topics"),
         (
@@ -187,6 +190,7 @@ pub fn seed_outbox(c: &Connection) -> AppResult<usize> {
         ),
         ("study_pack", "id".into(), "study_packs"),
         ("study_progress", "id".into(), "study_progress"),
+        ("study_favorite", "id".into(), "study_favorites"),
     ];
     for (entity, expr, from) in sources {
         c.execute(
@@ -366,6 +370,7 @@ pub fn read(c: &Connection, entity: Entity, key: &str) -> AppResult<Option<Value
             )
             .optional()?
         }
+        Entity::StudyFavorite => crate::services::study::read_favorite(c, key)?,
         Entity::StudyPack | Entity::StudyProgress => crate::services::study::read_sync(c, entity == Entity::StudyPack, key)?,
         Entity::Setting => {
             setting_key(key)?;
@@ -660,6 +665,9 @@ fn upsert(c: &Connection, entity: Entity, key: &str, d: &D) -> AppResult<Applied
                 params![lid, pid, d.i64("position")?],
             )?;
         }
+        Entity::StudyFavorite => {
+            crate::services::study::apply_favorite(c, key, d.0)?;
+        }
         Entity::StudyPack | Entity::StudyProgress => {
             crate::services::study::apply_sync(c, entity == Entity::StudyPack, key, d.0)?;
         }
@@ -736,6 +744,9 @@ fn delete(c: &Connection, entity: Entity, key: &str) -> AppResult<()> {
                    AND problem_id = (SELECT id FROM problems WHERE frontend_id = ?2)",
                 [list, fid],
             )?;
+        }
+        Entity::StudyFavorite => {
+            c.execute("DELETE FROM study_favorites WHERE id=?1", [key])?;
         }
         Entity::StudyPack | Entity::StudyProgress => {
             let table = if entity == Entity::StudyPack {
@@ -822,6 +833,7 @@ mod tests {
             None,
         )
         .unwrap();
+        crate::services::study::set_favorite(&a, "backend-core-v1/java-equals", true).unwrap();
         a
     }
 

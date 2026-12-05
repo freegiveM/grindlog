@@ -1,6 +1,8 @@
 import {
   parsePack,
   validateProgress,
+  validateFavorite,
+  type Favorite,
   nextProgress,
   type Pack,
   type Progress,
@@ -53,6 +55,7 @@ export class MobileStudy {
     this.state = storage.load() ?? { packs: [builtin], progress: [] };
     this.state.packs.forEach((p) => parsePack(JSON.stringify(p)));
     this.state.progress.forEach(validateProgress);
+    (this.state.favorites ?? []).forEach(validateFavorite);
     const upgraded = this.state.packs.map(upgradeBuiltin);
     if (JSON.stringify(upgraded) !== JSON.stringify(this.state.packs)) {
       const next = clone(this.state);
@@ -65,7 +68,11 @@ export class MobileStudy {
     }
   }
   snapshot() {
-    return clone({ packs: this.state.packs, progress: this.state.progress });
+    return clone({
+      packs: this.state.packs,
+      progress: this.state.progress,
+      favorites: this.state.favorites ?? [],
+    });
   }
   status() {
     return {
@@ -109,6 +116,18 @@ export class MobileStudy {
     this.queue(next, 'study_progress', id, p, p.reviewedAt);
     this.commit(next);
     return p;
+  }
+  favorite(id: string, active: boolean) {
+    if (this.syncing) throw new Error('正在同步，请稍后操作');
+    if (active && !this.state.packs.some((p) => p.cards.some((c) => `${p.id}/${c.id}` === id)))
+      throw new Error('卡片不存在');
+    const next = clone(this.state),
+      f: Favorite = { id, active, updatedAt: Date.now() };
+    validateFavorite(f);
+    next.favorites = [...(next.favorites ?? []).filter((v) => v.id !== id), f];
+    this.queue(next, 'study_favorite', id, f, f.updatedAt);
+    this.commit(next);
+    return f;
   }
   importPack(text: string) {
     if (this.syncing) throw new Error('正在同步，请稍后导入');
@@ -155,6 +174,7 @@ export class MobileStudy {
       };
       for (const p of next.packs) this.queue(next, 'study_pack', p.id, p, 0);
       for (const p of next.progress) this.queue(next, 'study_progress', p.id, p, 0);
+      for (const f of next.favorites ?? []) this.queue(next, 'study_favorite', f.id, f, 0);
       this.commit(next);
       this.keys = rowCrypto(vk, enrolled.vault_id);
       this.needsVerification = true;
@@ -187,7 +207,7 @@ export class MobileStudy {
   }
   private apply(state: MobileState, row: RowBody, seq: number) {
     if (row.version > state.sync!.clock) state.sync!.clock = row.version;
-    if (!['study_pack', 'study_progress'].includes(row.entity)) return;
+    if (!['study_pack', 'study_progress', 'study_favorite'].includes(row.entity)) return;
     const s = state.sync!,
       id = rowId(row.entity, row.key),
       known = s.known[id];
@@ -204,6 +224,14 @@ export class MobileStudy {
       if (p && p.id !== row.key) throw new Error('知识包标识不一致');
       state.packs = state.packs.filter((p) => p.id !== row.key);
       if (p) state.packs.push(p);
+    } else if (row.entity === 'study_favorite') {
+      const f = row.deleted ? null : (row.data as Favorite);
+      if (f) {
+        validateFavorite(f);
+        if (f.id !== row.key) throw new Error('收藏标识不一致');
+      }
+      state.favorites = (state.favorites ?? []).filter((v) => v.id !== row.key);
+      if (f) state.favorites.push(f);
     } else {
       const p = row.deleted ? null : (row.data as Progress);
       if (p) {
@@ -312,3 +340,5 @@ export class MobileStudy {
 }
 
 export { studyQueue, KIND_LABELS, nextProgress } from './model';
+
+export { libraryStatistics } from './statistics';

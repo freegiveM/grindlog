@@ -5,6 +5,7 @@ import {
   nextProgress,
   parsePack,
   validateProgress,
+  validateFavorite,
   type Pack,
   type StudyRepository,
   type StudySnapshot,
@@ -18,6 +19,7 @@ export function createStudyRepository(desktop: boolean): StudyRepository {
       snapshot: () => invoke('study_snapshot'),
       importPack: (text) => invoke('study_import', { text }),
       grade: (id, rating, expected) => invoke('study_grade', { id, rating, expected }),
+      favorite: (id, active) => invoke('study_favorite', { id, active }),
     };
   const load = (): StudySnapshot => {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -26,6 +28,7 @@ export function createStudyRepository(desktop: boolean): StudyRepository {
       throw new Error('学习数据损坏，请先导出浏览器存储并恢复备份');
     state.packs.forEach((p) => parsePack(JSON.stringify(p)));
     state.progress.forEach(validateProgress);
+    (state.favorites ?? []).forEach(validateFavorite);
     const upgraded = state.packs.map(upgradeBuiltin);
     if (JSON.stringify(upgraded) !== JSON.stringify(state.packs)) {
       state.packs = upgraded;
@@ -36,6 +39,16 @@ export function createStudyRepository(desktop: boolean): StudyRepository {
   const save = (state: StudySnapshot) => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   return {
     snapshot: async () => load(),
+    favorite: async (id, active) => {
+      const state = load();
+      if (active && !state.packs.some((p) => p.cards.some((c) => `${p.id}/${c.id}` === id)))
+        throw new Error('卡片不存在');
+      const f = { id, active, updatedAt: Date.now() };
+      validateFavorite(f);
+      state.favorites = [...(state.favorites ?? []).filter((v) => v.id !== id), f];
+      save(state);
+      return f;
+    },
     importPack: async (text) => {
       const pack = parsePack(text),
         state = load();

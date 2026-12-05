@@ -93,6 +93,7 @@ Page({
     const current = item
       ? {
           ...item.card,
+          favorited: !!snapshot.favorites?.some((f) => f.id === item.id && f.active),
           choices: item.card.choices || [],
           answerParagraphs: this.paragraphs(item.card.answer),
           explanation: (item.card.explanation || []).map((section) => ({
@@ -217,6 +218,19 @@ Page({
       choice: null,
     });
     this.refresh();
+  },
+  openLibrary() {
+    wx.navigateTo({ url: '/pages/library/index' });
+  },
+  toggleFavorite() {
+    try {
+      if (this.data.current) {
+        this.store.favorite(this.data.current.key, !this.data.current.favorited);
+        this.refresh();
+      }
+    } catch (e) {
+      this.setData({ error: e.message });
+    }
   },
   toggleLibrary() {
     this.setData({ libraryOpen: !this.data.libraryOpen });

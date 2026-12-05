@@ -293,3 +293,75 @@
   color: var(--text-2);
   font-size: 11px;
 }
+.library-editor {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 18px 0;
+  background: var(--surface);
+}
+.library-editor summary {
+  cursor: pointer;
+  min-height: 30px;
+  color: var(--accent);
+}
+.library-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+.library-editor-fields label {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.library-editor-fields .full {
+  grid-column: 1/-1;
+}
+.library-editor input,
+.library-editor textarea,
+.library-editor select {
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  max-width: 100%;
+}
+.library-editor textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+.library-ai {
+  margin-top: 24px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.library-ai p {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.8;
+}
+.library-ai > input {
+  width: 65%;
+  margin-right: 10px;
+}
+.library-ai-draft details {
+  margin: 12px 0;
+}
+.study-favorite-button {
+  float: right;
+  margin: 0 0 14px 12px;
+}
+.study-favorites > .library-pack {
+  margin-top: 16px;
+}
+@media (max-width: 680px) {
+  .library-editor-fields {
+    grid-template-columns: 1fr;
+  }
+  .study-view-switch {
+    flex-wrap: wrap;
+  }
+}

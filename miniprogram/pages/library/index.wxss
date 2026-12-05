@@ -1,0 +1,119 @@
+.library-page {
+  padding: 36rpx 40rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+.tabs,
+.actions {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: 28rpx;
+}
+.tabs button,
+.actions button {
+  flex: 1;
+  margin: 0;
+  color: #557564;
+  background: #e2ebe0;
+  font-size: 24rpx;
+}
+.tabs .active {
+  background: #557e6c;
+  color: #fff;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16rpx;
+}
+.metrics view {
+  padding: 24rpx 12rpx;
+  background: #ffffffa8;
+  border: 1px solid #fff;
+  border-radius: 18rpx;
+  font-size: 22rpx;
+  color: #637d6b;
+  text-align: center;
+}
+.metrics text {
+  display: block;
+  font-size: 40rpx;
+  color: #2e5144;
+  margin-bottom: 12rpx;
+}
+.section-title {
+  font-size: 30rpx;
+  margin: 36rpx 0 20rpx;
+}
+.panel {
+  padding: 28rpx;
+  background: #ffffffb8;
+  border: 1px solid #fff;
+  border-radius: 22rpx;
+  margin-bottom: 20rpx;
+}
+.title {
+  font-size: 28rpx;
+  line-height: 1.8;
+  margin-bottom: 16rpx;
+}
+.muted,
+.footnote {
+  font-size: 22rpx;
+  color: #657e6c;
+  line-height: 1.9;
+}
+.panel progress {
+  margin: 20rpx 0;
+}
+.category {
+  padding: 22rpx 12rpx;
+  border-bottom: 1px solid #d9e3d8;
+}
+.category text {
+  display: block;
+  font-size: 26rpx;
+}
+.category text + text {
+  font-size: 22rpx;
+  color: #657e6c;
+  margin-top: 10rpx;
+}
+.actions {
+  margin-top: 32rpx;
+}
+.editor input,
+.editor textarea,
+.editor picker {
+  display: block;
+  padding: 20rpx;
+  background: #edf3e9;
+  border-radius: 12rpx;
+  margin-bottom: 18rpx;
+  font-size: 26rpx;
+}
+.editor textarea {
+  width: auto;
+  min-height: 110rpx;
+}
+.editor button,
+.panel button {
+  margin-top: 20rpx;
+  font-size: 24rpx;
+  color: #557564;
+  background: #e2ebe0;
+}
+.answer {
+  display: block;
+  font-size: 27rpx;
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+.error {
+  color: #a84c41;
+  margin-bottom: 20rpx;
+  font-size: 25rpx;
+}
+.notice {
+  color: #557e6c;
+  font-size: 25rpx;
+  margin-bottom: 20rpx;
+}

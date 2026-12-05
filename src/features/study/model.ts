@@ -42,11 +42,30 @@ export interface Progress {
 export interface StudySnapshot {
   packs: Pack[];
   progress: Progress[];
+  favorites?: Favorite[];
+}
+export interface Favorite {
+  id: string;
+  active: boolean;
+  updatedAt: number;
+}
+export function validateFavorite(f: Favorite): void {
+  const parts = f?.id?.split('/') ?? [];
+  if (
+    parts.length !== 2 ||
+    !parts.every(validId) ||
+    typeof f.active !== 'boolean' ||
+    !Number.isSafeInteger(f.updatedAt) ||
+    f.updatedAt < 0 ||
+    f.updatedAt > 4102444800000
+  )
+    throw new Error('收藏记录无效');
 }
 export interface StudyRepository {
   snapshot(): Promise<StudySnapshot>;
   importPack(text: string): Promise<Pack>;
   grade(id: string, rating: Rating, expected: number | null): Promise<Progress>;
+  favorite(id: string, active: boolean): Promise<Favorite>;
 }
 
 export const KIND_LABELS: Record<CardKind, string> = {
