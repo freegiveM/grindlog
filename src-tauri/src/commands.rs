@@ -426,3 +426,12 @@ pub fn prepare_update(db: State<Db>, paths: State<AppPaths>) -> AppResult<()> {
         Ok(())
     })
 }
+
+#[tauri::command]
+pub fn study_favorite(
+    db: State<Db>,
+    id: String,
+    active: bool,
+) -> AppResult<services::study::Favorite> {
+    db.with(|c| services::study::set_favorite(c, &id, active))
+}

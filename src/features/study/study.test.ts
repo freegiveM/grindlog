@@ -180,28 +180,35 @@ describe('card learning and encrypted mobile sync', () => {
     await b.sync();
     const id = `${pack.id}/${pack.cards[0].id}`;
     a.grade(id, 'good');
+    a.favorite(id, true);
     fail = true;
     await expect(a.sync()).rejects.toThrow('offline');
-    expect(a.status().pending).toBe(1);
+    expect(a.status().pending).toBe(2);
     expect(a.snapshot().progress[0].intervalDays).toBe(1);
     fail = false;
     a.unlock(fixture.recovery);
     await a.sync();
     await b.sync();
     expect(b.snapshot().progress).toEqual(a.snapshot().progress);
+    expect(b.snapshot().favorites).toEqual(a.snapshot().favorites);
+    expect(b.snapshot().favorites?.[0].active).toBe(true);
     const restarted = one.create();
     expect(restarted.status().unlocked).toBe(false);
     expect(JSON.stringify(one.read())).not.toContain(fixture.recovery);
     expect(JSON.stringify(one.read())).not.toContain(fixture.key);
     b.grade(id, 'again');
+    b.favorite(id, false);
     await b.sync();
     restarted.unlock(fixture.recovery);
     await restarted.sync();
     expect(restarted.snapshot().progress).toEqual(b.snapshot().progress);
     expect(restarted.snapshot().progress[0].lapses).toBe(1);
+    expect(restarted.snapshot().favorites?.[0].active).toBe(false);
     restarted.disconnect();
     expect(restarted.snapshot().progress).toHaveLength(1);
     const allRows: RowBody[] = [...remote.values()].map((r) => crypto.open(r.rid, r.ct));
-    expect(allRows.every((r) => ['study_pack', 'study_progress'].includes(r.entity))).toBe(true);
+    expect(
+      allRows.every((r) => ['study_pack', 'study_progress', 'study_favorite'].includes(r.entity)),
+    ).toBe(true);
   });
 });

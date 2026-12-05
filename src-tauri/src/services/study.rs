@@ -77,6 +77,61 @@ pub enum Rating {
 pub struct Snapshot {
     pub packs: Vec<Pack>,
     pub progress: Vec<Progress>,
+    pub favorites: Vec<Favorite>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Favorite {
+    pub id: String,
+    pub active: bool,
+    pub updated_at: i64,
+}
+
+pub fn validate_favorite(p: &Favorite) -> AppResult<()> {
+    let parts: Vec<_> = p.id.split('/').collect();
+    if parts.len() != 2
+        || !parts.iter().all(|s| id_ok(s))
+        || !(0..=4_102_444_800_000).contains(&p.updated_at)
+    {
+        return Err(invalid("收藏记录无效"));
+    }
+    Ok(())
+}
+
+pub fn read_favorite(c: &Connection, id: &str) -> AppResult<Option<Value>> {
+    let raw: Option<String> = c
+        .query_row("SELECT data FROM study_favorites WHERE id=?1", [id], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    raw.map(|s| serde_json::from_str(&s).map_err(|_| invalid("收藏记录无效")))
+        .transpose()
+}
+pub fn apply_favorite(c: &Connection, id: &str, value: &Value) -> AppResult<()> {
+    let f: Favorite = serde_json::from_value(value.clone()).map_err(|_| invalid("收藏字段无效"))?;
+    validate_favorite(&f)?;
+    if f.id != id {
+        return Err(invalid("收藏标识不一致"));
+    }
+    write(c, "study_favorites", id, value)
+}
+pub fn set_favorite(c: &Connection, id: &str, active: bool) -> AppResult<Favorite> {
+    let (pack_id, card_id) = id.split_once('/').ok_or_else(|| invalid("卡片标识无效"))?;
+    if active {
+        let pack = read_sync(c, true, pack_id)?.ok_or(AppError::NotFound("knowledge pack"))?;
+        let pack: Pack = serde_json::from_value(pack).map_err(|_| invalid("知识包无效"))?;
+        if !pack.cards.iter().any(|v| v.id == card_id) {
+            return Err(AppError::NotFound("card"));
+        }
+    }
+    let f = Favorite {
+        id: id.into(),
+        active,
+        updated_at: Utc::now().timestamp_millis(),
+    };
+    apply_favorite(c, id, &serde_json::to_value(&f).unwrap())?;
+    Ok(f)
 }
 
 fn invalid(msg: &str) -> AppError {
@@ -249,12 +304,16 @@ pub fn snapshot(c: &Connection) -> AppResult<Snapshot> {
     let snapshot = Snapshot {
         packs: all(c, "study_packs")?,
         progress: all(c, "study_progress")?,
+        favorites: all(c, "study_favorites")?,
     };
     for p in &snapshot.packs {
         validate_pack(p)?;
     }
     for p in &snapshot.progress {
         validate_progress(p)?;
+    }
+    for f in &snapshot.favorites {
+        validate_favorite(f)?;
     }
     Ok(snapshot)
 }
@@ -425,6 +484,35 @@ mod tests {
         db::open_in_memory,
         sync::codec::{self, Entity},
     };
+
+    #[test]
+    fn favorites_are_independent_of_grading_and_roundtrip_in_backup() {
+        let mut c = open_in_memory().unwrap();
+        ensure_builtin(&c).unwrap();
+        let id = "backend-core-v1/java-equals";
+        set_favorite(&c, id, true).unwrap();
+        grade(&mut c, id, Rating::Good, None).unwrap();
+        assert!(snapshot(&c).unwrap().favorites[0].active);
+        let mut other = open_in_memory().unwrap();
+        crate::services::transfer::import(
+            &mut other,
+            &crate::services::transfer::export(&c).unwrap(),
+        )
+        .unwrap();
+        assert!(snapshot(&other).unwrap().favorites[0].active);
+        set_favorite(&c, id, false).unwrap();
+        assert!(!snapshot(&c).unwrap().favorites[0].active);
+        assert_eq!(snapshot(&c).unwrap().progress.len(), 1);
+        assert!(set_favorite(&c, "missing/card", true).is_err());
+        assert!(
+            apply_favorite(
+                &c,
+                id,
+                &serde_json::json!({"id":"bad","active":true,"updatedAt":0})
+            )
+            .is_err()
+        );
+    }
 
     #[test]
     fn enriches_legacy_pack_without_resetting_progress_or_custom_answers() {

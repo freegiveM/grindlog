@@ -163,3 +163,7 @@ cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 ## 自动更新与发布
 
 v0.3.2 接入签名更新、安装前备份及 GitHub Actions 检查 / 发布 / 服务端部署。旧版本需手动覆盖安装一次，后续可在设置中检查新版。操作方式与安全边界见 [发布与部署](docs/releases.md)。
+
+## 收藏与题库管理
+
+v0.4.0 开发版增加双端收藏、小程序统计与手动导入建库，以及桌面本机 AI 出题草稿。个人模型密钥不部署到公网、不包含在开源包。详见 [收藏与管理](docs/library-management.md)。

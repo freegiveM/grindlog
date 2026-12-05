@@ -440,3 +440,18 @@
 .explanation-sections {
   padding-bottom: 20rpx;
 }
+.library-entry,
+.favorite-toggle {
+  background: #ffffff9e;
+  color: #456c59;
+  font-size: 23rpx;
+  border: 1px solid #fff;
+  padding: 12rpx 20rpx;
+  margin: 0 0 24rpx;
+  text-align: left;
+}
+.favorite-toggle {
+  display: inline-block;
+  margin-top: 20rpx;
+  margin-bottom: 0;
+}

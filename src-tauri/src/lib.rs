@@ -5,6 +5,7 @@ mod desktop;
 mod error;
 mod llm;
 mod services;
+mod study_generation;
 mod sync;
 mod worker;
 
@@ -82,6 +83,8 @@ pub fn run() {
             commands::study_snapshot,
             commands::study_import,
             commands::study_grade,
+            commands::study_favorite,
+            study_generation::study_generate,
             commands::study_export_pack,
             commands::llm_status,
             commands::list_tasks,

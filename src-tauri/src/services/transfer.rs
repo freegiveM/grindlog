@@ -32,6 +32,7 @@ const TABLES: &[&str] = &[
     "jobs",
     "study_packs",
     "study_progress",
+    "study_favorites",
 ];
 
 /// `meta` keys that describe this database rather than the user's data.

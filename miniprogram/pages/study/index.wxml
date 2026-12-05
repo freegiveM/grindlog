@@ -1,6 +1,7 @@
 <view class="page {{useBlur ? 'glass-enhanced' : 'glass-lite'}}">
   <view class="topbar"><text class="brand">GRINDLOG</text><text class="connection" bindtap="toggleSync"><text class="status-dot {{status.connected ? 'connected' : ''}}"></text>{{status.connected ? '已连接桌面' : '同步未连接'}}</text></view>
   <block wx:if="{{!syncOpen}}">
+    <button class="library-entry" bindtap="openLibrary">知识库 · 收藏与统计 →</button>
     <view class="intro"><view class="title">{{mode === 'learn' ? '每天一点，稳稳记住。' : '再见一次，记得更牢。'}}</view><view class="subtitle">{{mode === 'learn' ? '先回忆，再揭晓答案。' : '把到期的知识，再讲给自己听。'}}</view></view>
     <view class="session"><text>{{mode === 'learn' ? '待学习 ' + fresh : '待复习 ' + due}} 张</text><text>本次已完成 {{completed}}</text><button class="filter-toggle" size="mini" bindtap="toggleLibrary">筛选 {{libraryOpen ? '−' : '+'}}</button></view>
     <view class="library" wx:if="{{libraryOpen}}">
@@ -18,6 +19,7 @@
       <view class="card" wx:if="{{current}}">
         <view class="meta"><text>{{current.category}}</text><text>{{current.kindLabel}}</text></view>
         <view wx:if="{{current.company}}" class="provenance">{{current.company}} {{current.role}}</view>
+        <button class="favorite-toggle" bindtap="toggleFavorite">{{current.favorited ? "★ 已收藏" : "☆ 收藏"}}</button>
         <view class="question">{{current.question}}</view>
         <view class="choices" wx:if="{{current.choices.length}}"><button wx:for="{{current.choices}}" wx:key="index" data-index="{{index}}" bindtap="choose" disabled="{{revealed || busy}}" class="{{revealed && index === current.correct ? 'correct' : ''}}">{{item}}</button></view>
         <view wx:if="{{revealed}}" class="answer">

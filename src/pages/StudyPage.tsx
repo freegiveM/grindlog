@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { save } from '@tauri-apps/plugin-dialog';
 import { Markdown } from '../components/Markdown';
+import { PackManager } from '../features/study/PackManager';
 import { StudyLibrary } from '../features/study/StudyLibrary';
 import {
   KIND_LABELS,
@@ -25,7 +26,7 @@ const ratings: [Rating, string][] = [
 ];
 
 export function StudyPage() {
-  const [view, setView] = useState<'study' | 'library'>('study');
+  const [view, setView] = useState<'study' | 'library' | 'favorites'>('study');
   const [state, setState] = useState<StudySnapshot>({ packs: [], progress: [] });
   const [packId, setPackId] = useState('');
   const [category, setCategory] = useState('');
@@ -88,6 +89,21 @@ export function StudyPage() {
   const nextDue = state.progress
     .filter((p) => filtered.some((c) => c.id === p.id) && p.dueAt > now)
     .sort((a, b) => a.dueAt - b.dueAt)[0];
+
+  async function favorite(id: string, active: boolean) {
+    try {
+      const f = await study.favorite(id, active);
+      setState((s) => ({
+        ...s,
+        favorites: [...(s.favorites ?? []).filter((v) => v.id !== id), f],
+      }));
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+  const favoriteEntries = state.packs
+    .flatMap((p) => p.cards.map((card) => ({ id: `${p.id}/${card.id}`, card, pack: p })))
+    .filter((v) => state.favorites?.some((f) => f.id === v.id && f.active));
 
   async function grade(rating: Rating) {
     if (!current || saving.current || !showAnswer) return;
@@ -202,8 +218,43 @@ export function StudyPage() {
         >
           知识库与统计
         </button>
+        <button
+          aria-pressed={view === 'favorites'}
+          disabled={busy}
+          onClick={() => setView('favorites')}
+        >
+          我的收藏 ({favoriteEntries.length})
+        </button>
       </div>
-      {view === 'library' ? (
+      {view === 'favorites' ? (
+        <section className="study-favorites" aria-label="收藏卡片">
+          <h2>我的收藏 · {favoriteEntries.length} 张</h2>
+          {error && <p role="alert">{error}</p>}
+          {favoriteEntries.length === 0 && (
+            <p>在学习卡片右上角点击「收藏」，即可在这里集中查看。</p>
+          )}
+          {favoriteEntries.map(({ id, card, pack }) => (
+            <article className="library-pack" key={id}>
+              <div className="library-pack-top">
+                <span>
+                  {pack.title} · {card.category}
+                </span>
+                <button className="btn" onClick={() => void favorite(id, false)}>
+                  取消收藏
+                </button>
+              </div>
+              <h3>{card.question}</h3>
+              <Markdown source={card.answer} />
+              {card.explanation?.map((s) => (
+                <details key={s.title}>
+                  <summary>{s.title}</summary>
+                  <Markdown source={s.content} />
+                </details>
+              ))}
+            </article>
+          ))}
+        </section>
+      ) : view === 'library' ? (
         <>
           {error && (
             <p role="alert" className="study-error">
@@ -211,6 +262,11 @@ export function StudyPage() {
             </p>
           )}
           {message && <p role="status">{message}</p>}
+          <PackManager
+            packs={state.packs}
+            onSaved={async () => setState(await study.snapshot())}
+            onError={setError}
+          />
           <StudyLibrary
             snapshot={state}
             now={now}
@@ -321,6 +377,20 @@ export function StudyPage() {
             <article className="study-card" key={current?.id ?? 'empty'}>
               {current ? (
                 <>
+                  <button
+                    className="study-favorite-button btn"
+                    aria-pressed={!!state.favorites?.some((f) => f.id === current.id && f.active)}
+                    onClick={() =>
+                      void favorite(
+                        current.id,
+                        !state.favorites?.some((f) => f.id === current.id && f.active),
+                      )
+                    }
+                  >
+                    {state.favorites?.some((f) => f.id === current.id && f.active)
+                      ? '★ 已收藏'
+                      : '☆ 收藏'}
+                  </button>
                   <div className="study-card-meta">
                     <span>
                       {current.card.category} · {KIND_LABELS[current.card.kind as CardKind]}

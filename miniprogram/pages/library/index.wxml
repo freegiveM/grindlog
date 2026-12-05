@@ -1,0 +1,21 @@
+<view class="library-page">
+  <view class="tabs"><button data-tab="library" bindtap="tab" class="{{tab==='library'?'active':''}}">题库与统计</button><button data-tab="favorites" bindtap="tab" class="{{tab==='favorites'?'active':''}}">我的收藏 {{favorites.length}}</button></view>
+  <view wx:if="{{error}}" class="error">{{error}}</view><view wx:if="{{message}}" class="notice">{{message}}</view>
+  <block wx:if="{{tab==='library'}}">
+    <view class="metrics"><view><text>{{stats.totalPacks}}</text>知识包</view><view><text>{{stats.totalCards}}</text>卡片总数</view><view><text>{{stats.summary.learned}}</text>已学</view><view><text>{{stats.summary.due}}</text>到期复习</view><view><text>{{stats.summary.answers}}</text>累计作答</view><view><text>{{stats.summary.reviewAnswers}}</text>复习作答</view></view>
+    <view class="section-title">已加载题库</view><view wx:for="{{stats.packs}}" wx:key="id" class="panel"><view class="title">{{item.title}}</view><view class="muted">{{item.total}} 张 · {{item.categories}} 类 · 已学 {{item.learned}} · 到期 {{item.due}}</view><progress percent="{{item.coverage}}" activeColor="#557e6c" stroke-width="4"/><view class="muted">学习覆盖率 {{item.coverage}}%，不代表掌握率</view></view>
+    <view class="section-title">分类情况</view><view wx:for="{{stats.categories}}" wx:key="category" class="category"><text>{{item.category}}</text><text>{{item.total}} 张 · 已学 {{item.learned}} · 待学 {{item.unseen}} · 到期 {{item.due}}</text></view>
+    <view class="actions"><button bindtap="importPack">导入 JSON 题包</button><button bindtap="editor">{{editor?'收起编辑':'新建题库 / 添加卡片'}}</button></view>
+    <view wx:if="{{editor}}" class="panel editor"><view class="title">添加一张卡片</view>
+      <picker range="{{packNames}}" value="{{packIndex}}" data-field="packIndex" bindchange="select"><view>保存到：{{packNames[packIndex]}} ▾</view></picker>
+      <input wx:if="{{packIndex===0}}" placeholder="新题库名称" value="{{title}}" data-field="title" bindinput="input" maxlength="60"/>
+      <input placeholder="分类：输入已有名称或新分类" value="{{category}}" data-field="category" bindinput="input" maxlength="60"/>
+      <picker range="{{kinds}}" value="{{kindIndex}}" data-field="kindIndex" bindchange="select"><view>题型：{{kinds[kindIndex]}} ▾</view></picker>
+      <textarea placeholder="问题" value="{{question}}" data-field="question" bindinput="input" maxlength="1800" auto-height/>
+      <textarea placeholder="答案" value="{{answer}}" data-field="answer" bindinput="input" maxlength="6000" auto-height/>
+      <button bindtap="save">保存卡片</button>
+    </view>
+    <view class="footnote">JSON 题包可在聊天文件中选择导入；同 id 更新内容，进度保留。新分类在保存首张卡片时建立。AI 题目在桌面生成、核对后同步到这里，手机不保存模型密钥。</view>
+  </block>
+  <block wx:else><view wx:if="{{!favorites.length}}" class="panel muted">还没有收藏。在学习页点「☆ 收藏」后，即可集中查看。</view><view wx:for="{{favorites}}" wx:key="key" class="panel"><view class="muted">{{item.pack}} · {{item.category}}</view><view class="title">{{item.question}}</view><text class="answer" selectable>{{item.answer}}</text><button data-id="{{item.key}}" bindtap="remove">取消收藏</button></view></block>
+</view>

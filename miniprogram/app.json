@@ -1,5 +1,5 @@
 {
-  "pages": ["pages/study/index"],
+  "pages": ["pages/study/index", "pages/library/index"],
   "window": {
     "navigationBarTitleText": "Grindlog · 卡片学习",
     "navigationBarBackgroundColor": "#bed6cf",
