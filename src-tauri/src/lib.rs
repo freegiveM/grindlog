@@ -29,6 +29,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let db_file = data_dir.join("data.db");
@@ -77,6 +78,7 @@ pub fn run() {
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::today,
+            commands::prepare_update,
             commands::study_snapshot,
             commands::study_import,
             commands::study_grade,

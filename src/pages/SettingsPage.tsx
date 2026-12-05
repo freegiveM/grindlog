@@ -4,6 +4,7 @@ import { revealItemInDir } from '@tauri-apps/plugin-opener';
 
 import { Segmented, type Option } from '../components/Segmented';
 import { Row } from '../components/SettingRow';
+import { UpdateSection } from '../features/update/UpdateSection';
 import { SyncSection } from '../features/sync/SyncSection';
 import { errorMessage } from '../features/tasks/useTasks';
 import { formatDay } from '../lib/date';
@@ -421,6 +422,7 @@ export function SettingsPage() {
         </Row>
       </section>
 
+      <UpdateSection />
       <p className="hints">Grindlog {info ? `v${info.version}` : '· 浏览器预览'}</p>
 
       {notice && (

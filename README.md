@@ -159,3 +159,7 @@ cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 ## 许可证
 
 [MIT](LICENSE)
+
+## 自动更新与发布
+
+v0.3.2 接入签名更新、安装前备份及 GitHub Actions 检查 / 发布 / 服务端部署。旧版本需手动覆盖安装一次，后续可在设置中检查新版。操作方式与安全边界见 [发布与部署](docs/releases.md)。

@@ -1,0 +1,57 @@
+name: Deploy sync server
+on:
+  push:
+    branches: [main]
+    paths: ['sync/**', '.github/workflows/deploy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: production-sync-deployment
+  cancel-in-progress: false
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  build:
+    needs: checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: sync
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo build --manifest-path sync/Cargo.toml --release --locked --target x86_64-unknown-linux-musl -p grindlog-sync-server
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: deployment-binary
+          path: sync/target/x86_64-unknown-linux-musl/release/grindlog-sync
+  deploy:
+    needs: build
+    if: vars.SYNC_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: deployment-binary
+          path: release
+      - name: Upload through restricted deployment command
+        env:
+          DEPLOY_KEY: ${{ secrets.SYNC_DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.SYNC_DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.SYNC_DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HEALTH_URL: ${{ secrets.SYNC_DEPLOY_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/grindlog-deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/grindlog-deploy' EXIT
+          checksum=$(sha256sum release/grindlog-sync | cut -d' ' -f1)
+          ssh -i ~/.ssh/grindlog-deploy -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$DEPLOY_HOST" "$GITHUB_SHA $checksum" < release/grindlog-sync
+          curl --fail --silent --show-error --retry 3 --max-time 15 "$DEPLOY_HEALTH_URL"

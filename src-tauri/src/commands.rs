@@ -416,3 +416,13 @@ pub fn study_export_pack(db: State<Db>, id: String, path: String) -> AppResult<(
         Ok(())
     })
 }
+
+/// Refuse installation if a consistent pre-update snapshot cannot be made.
+#[tauri::command]
+pub fn prepare_update(db: State<Db>, paths: State<AppPaths>) -> AppResult<()> {
+    db.with(|c| {
+        backup::snapshot(c, &paths.backup_dir, Some("pre-update"))?;
+        crate::db::checkpoint(c)?;
+        Ok(())
+    })
+}
