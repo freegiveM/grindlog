@@ -378,6 +378,12 @@
   color: #567162;
   margin-bottom: 12rpx;
 }
+.build-info {
+  margin-top: 32rpx;
+  color: #698172;
+  text-align: center;
+  font-size: 21rpx;
+}
 .answer > text,
 .sync-help > text {
   white-space: pre-wrap;

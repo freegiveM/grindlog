@@ -39,7 +39,8 @@ let page,
   lastPatch = null,
   scrolled = 0;
 vm.runInNewContext(readFileSync('miniprogram/pages/study/index.js', 'utf8'), {
-  require: () => sdkModule.exports,
+  require: (id) =>
+    id.endsWith('/build-info') ? { version: 'test', build: 'test' } : sdkModule.exports,
   getApp: () => ({ study, visual: { useBlur: false } }),
   Page: (p) => {
     page = p;
@@ -88,6 +89,43 @@ assert.ok(lastPatch);
 page.onHide();
 assert.equal(page.data.recovery, '');
 assert.equal(page.data.code, '');
+page.toggleSync();
+await page.sync();
+assert.match(page.data.syncError, /完整恢复码/);
+assert.equal(page.data.error, '', 'Sync validation must not change the learning error');
+page.input({ currentTarget: { dataset: { field: 'recovery' } }, detail: { value: 'bad' } });
+assert.equal(page.data.syncError, '', 'Editing input clears stale validation feedback');
+page.setData({ server: 'https://sync.example.com' });
+await page.sync();
+assert.match(page.data.syncError, /恢复码长度/);
+assert.equal(page.data.recovery, 'bad', 'Invalid input stays available for correction');
+page.tab({ currentTarget: { dataset: { mode: 'learn' } } });
+assert.equal(page.data.syncError, '');
+assert.equal(page.data.recovery, '');
+
+let rejectSync;
+page.store = {
+  snapshot: () => study.snapshot(),
+  status: () => ({ connected: true, unlocked: true, pending: 0 }),
+  sync: () => new Promise((_, reject) => (rejectSync = reject)),
+};
+page.toggleSync();
+const pendingSync = page.sync();
+page.tab({ currentTarget: { dataset: { mode: 'learn' } } });
+rejectSync(new Error('网络中断'));
+await pendingSync;
+assert.equal(page.data.syncOpen, false);
+assert.equal(page.data.error, '', 'A late sync failure must not spill onto the learning page');
+assert.equal(page.data.syncError, '网络中断');
+page.store = study;
+page.toggleSync();
+assert.equal(page.data.syncError, '', 'Reopening sync clears obsolete errors');
+page.onHide();
+assert.equal(page.data.syncError, '');
+const template = readFileSync('miniprogram/pages/study/index.wxml', 'utf8');
+const [learning, syncScreen] = template.split('<view wx:else class="sync-screen">');
+assert.ok(!learning.includes('{{syncError}}') && !learning.includes('{{syncMessage}}'));
+assert.ok(syncScreen.includes('{{syncError}}') && !syncScreen.includes('{{error}}'));
 console.log(
-  'Mini Page checks passed: separate queues, grading, text blocks, restart-safe data, zero idle bridge updates.',
+  'Mini Page checks passed: learning queues, isolated sync feedback, late network failure, input cleanup and zero idle bridge updates.',
 );
