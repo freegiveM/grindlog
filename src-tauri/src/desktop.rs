@@ -110,6 +110,9 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
         let _ = window.hide();
         // Hidden to the tray: fold the WAL into data.db now.
         with_db(window.app_handle(), crate::db::checkpoint);
+        if let Some(wake) = window.app_handle().try_state::<crate::sync::SyncWake>() {
+            wake.poke();
+        }
     }
 }
 

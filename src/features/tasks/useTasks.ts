@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { addDays, logicalDay } from '../../lib/date';
 import { repo, type NewTask, type Task, type TaskEdit } from '../../repository';
+import { useSyncVersion } from '../../lib/useSyncVersion';
 
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -19,6 +20,7 @@ export function useDayTasks(day: string | null) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const synced = useSyncVersion();
 
   useEffect(() => {
     if (!day) return;
@@ -30,7 +32,7 @@ export function useDayTasks(day: string | null) {
     return () => {
       alive = false;
     };
-  }, [day, version]);
+  }, [day, version, synced]);
 
   /** Runs a repository call; resolves to whether it succeeded. */
   async function run<T>(op: () => Promise<T>, apply: (value: T) => void): Promise<boolean> {

@@ -1,6 +1,6 @@
 # 多端同步
 
-> 状态：设计稿（M7）。实现以 `src-tauri/migrations/0004_sync.sql` 与 `sync/` 目录代码为准。
+> 状态：v0.3.0 实现。以 `src-tauri/migrations/0004_sync.sql`、`0005_study.sql` 与 `sync/` 代码为准。
 
 ## 目标与边界
 
@@ -8,7 +8,8 @@
 - **端到端加密**：服务器只保存密文，看不到题目、心得、笔记、日期等任何内容
 - 同步默认关闭；不开启时应用与之前完全一样，是纯离线工具
 - 服务端自托管，单个 Rust 二进制 + SQLite，部署在一台轻量服务器上即可
-- 本期不做：多用户共享、网页端、小程序（以后接入同一套协议）
+- 小程序通过同一协议同步知识包与学习进度，具体边界见 [卡片设计](cards.md)
+- 未支持：多用户共享、通用网页端同步
 
 ## 总览
 
@@ -42,6 +43,8 @@
 | `list` | problem_lists | `uid` |
 | `list_item` | problem_list_items | 题单 `uid` ␟ 题目 `frontend_id` |
 | `setting` | meta | 设置项名，仅白名单：`day_cutoff`、`checkin_rule`、`half_life_days` |
+| `study_pack` | study_packs | 知识包 id |
+| `study_progress` | study_progress | 包 id / 卡片 id |
 
 外键在同步正文里一律写成对方的同步键（如 `task.problem = "206"`），落库时再解析成本地整数 id。
 

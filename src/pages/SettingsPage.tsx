@@ -3,6 +3,8 @@ import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 
 import { Segmented, type Option } from '../components/Segmented';
+import { Row } from '../components/SettingRow';
+import { SyncSection } from '../features/sync/SyncSection';
 import { errorMessage } from '../features/tasks/useTasks';
 import { formatDay } from '../lib/date';
 import { inTauri } from '../lib/desktop';
@@ -54,18 +56,6 @@ function llmHint(s: LlmStatus | null): ReactNode {
     <span className="mono">
       {s.model} · {s.baseUrl}
     </span>
-  );
-}
-
-function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="setting-row">
-      <div className="setting-text">
-        <span className="setting-label">{label}</span>
-        {hint && <span className="setting-hint">{hint}</span>}
-      </div>
-      <div className="setting-control">{children}</div>
-    </div>
   );
 }
 
@@ -333,6 +323,8 @@ export function SettingsPage() {
           </span>
         </Row>
       </section>
+
+      <SyncSection onNotice={setNotice} onError={setError} />
 
       <section className="section setting-group" aria-label="数据">
         <h2>数据</h2>

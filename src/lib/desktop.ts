@@ -26,3 +26,25 @@ export function onQuickEntry(handler: () => void): () => void {
     void unlisten.then((stop) => stop());
   };
 }
+
+/** Mirrors the event names in `src-tauri/src/sync/scheduler.rs`. */
+const SYNC_UPDATED_EVENT = 'sync://updated';
+const SYNC_STATUS_EVENT = 'sync://status';
+
+/** Fires after a sync pulled remote changes; refresh visible data silently. */
+export function onSyncUpdated(handler: () => void): () => void {
+  if (!inTauri) return () => {};
+  const unlisten = listen(SYNC_UPDATED_EVENT, handler);
+  return () => {
+    void unlisten.then((stop) => stop());
+  };
+}
+
+/** Fires when the sync stage, last run, error or pending count changed. */
+export function onSyncStatus(handler: () => void): () => void {
+  if (!inTauri) return () => {};
+  const unlisten = listen(SYNC_STATUS_EVENT, handler);
+  return () => {
+    void unlisten.then((stop) => stop());
+  };
+}

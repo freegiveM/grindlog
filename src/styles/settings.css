@@ -90,3 +90,45 @@
   background: var(--accent);
   color: var(--accent-text);
 }
+
+.sync-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-3);
+}
+
+.sync-form .field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.sync-note {
+  display: block;
+  margin: 0 0 var(--space-2);
+}
+
+.sync-error {
+  color: var(--danger);
+}
+
+.sync-secret {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.sync-secret code {
+  color: var(--text);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  user-select: all;
+  overflow-wrap: anywhere;
+}

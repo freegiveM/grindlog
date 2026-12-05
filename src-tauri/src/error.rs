@@ -15,6 +15,9 @@ pub enum AppError {
     /// Startup refused to touch data it could not read.
     #[error("{0}")]
     DataSafety(String),
+    /// Sync failure, already phrased for the user.
+    #[error("{0}")]
+    Sync(String),
 }
 
 impl Serialize for AppError {
