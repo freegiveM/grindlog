@@ -17,6 +17,10 @@ pub struct Card {
     pub answer: String,
     #[serde(default)]
     pub sources: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_names: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explanation: Option<Vec<ExplanationSection>>,
     #[serde(default)]
     pub company: Option<String>,
     #[serde(default)]
@@ -29,9 +33,18 @@ pub struct Card {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExplanationSection {
+    pub title: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Pack {
     pub format: String,
     pub version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_revision: Option<u32>,
     pub id: String,
     pub title: String,
     pub description: String,
@@ -80,6 +93,8 @@ fn id_ok(s: &str) -> bool {
 pub fn validate_pack(p: &Pack) -> AppResult<()> {
     if p.format != "grindlog-knowledge-pack"
         || p.version != 1
+        || p.content_revision
+            .is_some_and(|r| !(1..=1_000_000).contains(&r))
         || !id_ok(&p.id)
         || p.title.trim().is_empty()
         || p.title.len() > 200
@@ -110,6 +125,19 @@ pub fn validate_pack(p: &Pack) -> AppResult<()> {
                 .iter()
                 .any(|s| s.trim().is_empty() || s.len() > 1000)
             || c.sources.len() > 10
+            || c.source_names.as_ref().is_some_and(|names| {
+                names.len() != c.sources.len()
+                    || names.iter().any(|s| s.trim().is_empty() || s.len() > 600)
+            })
+            || c.explanation.as_ref().is_some_and(|sections| {
+                sections.len() > 8
+                    || sections.iter().any(|s| {
+                        s.title.trim().is_empty()
+                            || s.title.len() > 300
+                            || s.content.trim().is_empty()
+                            || s.content.len() > 12000
+                    })
+            })
             || c.sources
                 .iter()
                 .any(|s| !s.starts_with("https://") || s.len() > 1000)
@@ -152,10 +180,51 @@ pub fn ensure_builtin(c: &Connection) -> AppResult<()> {
     let p: Pack = serde_json::from_str(include_str!("../../../resources/study/core-v1.json"))
         .map_err(|_| invalid("内置知识包无效"))?;
     validate_pack(&p)?;
-    c.execute(
-        "INSERT OR IGNORE INTO study_packs(id,data) VALUES (?1,?2)",
-        params![p.id, serde_json::to_string(&p).unwrap()],
-    )?;
+    let current = read_sync(c, true, &p.id)?;
+    if let Some(value) = current {
+        let mut current: Pack =
+            serde_json::from_value(value).map_err(|_| invalid("内置知识包数据无效"))?;
+        if current.content_revision.unwrap_or(1) >= p.content_revision.unwrap_or(1) {
+            return Ok(());
+        }
+        let previous: Pack = serde_json::from_str(include_str!(
+            "../../../resources/study/core-v1.previous.json"
+        ))
+        .map_err(|_| invalid("内置知识包升级基线无效"))?;
+        for card in &mut current.cards {
+            let old = previous.cards.iter().find(|v| v.id == card.id);
+            let updated = p.cards.iter().find(|v| v.id == card.id);
+            if let (Some(old), Some(updated)) = (old, updated) {
+                if card.question != old.question
+                    || (card.answer != old.answer && card.answer != updated.answer)
+                {
+                    continue;
+                }
+                if card.answer == old.answer {
+                    card.answer = updated.answer.clone();
+                }
+                if card.explanation.as_ref().is_none_or(|s| s.is_empty()) {
+                    card.explanation = updated.explanation.clone();
+                }
+                if card.sources == old.sources {
+                    card.sources = updated.sources.clone();
+                }
+                if card.source_names.is_none() && card.sources == updated.sources {
+                    card.source_names = updated.source_names.clone();
+                }
+            }
+        }
+        current.content_revision = p.content_revision;
+        validate_pack(&current)?;
+        write(
+            c,
+            "study_packs",
+            &p.id,
+            &serde_json::to_value(current).unwrap(),
+        )?;
+    } else {
+        write(c, "study_packs", &p.id, &serde_json::to_value(&p).unwrap())?;
+    }
     Ok(())
 }
 
@@ -356,6 +425,53 @@ mod tests {
         db::open_in_memory,
         sync::codec::{self, Entity},
     };
+
+    #[test]
+    fn enriches_legacy_pack_without_resetting_progress_or_custom_answers() {
+        let mut c = open_in_memory().unwrap();
+        let mut previous: Pack = serde_json::from_str(include_str!(
+            "../../../resources/study/core-v1.previous.json"
+        ))
+        .unwrap();
+        previous.cards[0].answer = "我的自定义回答".into();
+        previous.cards[1].sources = vec!["https://example.com/my-reference".into()];
+        import_pack(&c, &serde_json::to_string(&previous).unwrap()).unwrap();
+        let progress = grade(&mut c, "backend-core-v1/java-equals", Rating::Good, None).unwrap();
+        c.execute("UPDATE sync_local SET value='1' WHERE key='capture'", [])
+            .unwrap();
+        ensure_builtin(&c).unwrap();
+        let after = snapshot(&c).unwrap();
+        assert_eq!(after.progress, vec![progress]);
+        let pack = &after.packs[0];
+        assert_eq!(pack.content_revision, Some(2));
+        assert_eq!(pack.cards[0].answer, "我的自定义回答");
+        assert!(pack.cards[0].explanation.is_none());
+        assert_eq!(
+            pack.cards[1].sources,
+            vec!["https://example.com/my-reference"]
+        );
+        let generic = pack.cards.iter().find(|v| v.id == "java-generics").unwrap();
+        assert_eq!(generic.explanation.as_ref().unwrap().len(), 4);
+        assert!(generic.answer.contains("`instanceof List<String>`"));
+        assert!(generic.sources[0].contains("/generics/erasure.html"));
+        let saved = read_sync(&c, true, &pack.id).unwrap();
+        ensure_builtin(&c).unwrap();
+        assert_eq!(read_sync(&c, true, &pack.id).unwrap(), saved);
+        let pending: i64 = c
+            .query_row(
+                "SELECT count(*) FROM sync_outbox WHERE entity='study_pack'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(pending, 1);
+        let mut bad = pack.clone();
+        bad.cards[2].explanation.as_mut().unwrap()[0]
+            .content
+            .clear();
+        assert!(import_pack(&c, &serde_json::to_string(&bad).unwrap()).is_err());
+        assert_eq!(read_sync(&c, true, &pack.id).unwrap(), saved);
+    }
 
     #[test]
     fn review_save_is_atomic_and_survives_export_and_sync() {

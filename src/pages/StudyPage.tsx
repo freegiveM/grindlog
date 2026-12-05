@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { save } from '@tauri-apps/plugin-dialog';
 import { Markdown } from '../components/Markdown';
+import { StudyLibrary } from '../features/study/StudyLibrary';
 import {
   KIND_LABELS,
   nextProgress,
@@ -24,6 +25,7 @@ const ratings: [Rating, string][] = [
 ];
 
 export function StudyPage() {
+  const [view, setView] = useState<'study' | 'library'>('study');
   const [state, setState] = useState<StudySnapshot>({ packs: [], progress: [] });
   const [packId, setPackId] = useState('');
   const [category, setCategory] = useState('');
@@ -189,189 +191,251 @@ export function StudyPage() {
           }}
         />
       </header>
-      <div className="study-filters">
-        <select
-          aria-label="知识包"
-          value={packId}
+      <div className="study-view-switch" role="group" aria-label="卡片模块视图">
+        <button aria-pressed={view === 'study'} disabled={busy} onClick={() => setView('study')}>
+          学习与复习
+        </button>
+        <button
+          aria-pressed={view === 'library'}
           disabled={busy}
-          onChange={(e) => {
-            setPackId(e.target.value);
-            setCategory('');
-            setRevealed(null);
-            setChoice(null);
-          }}
+          onClick={() => setView('library')}
         >
-          <option value="">全部知识包</option>
-          {state.packs.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="分类"
-          value={category}
-          disabled={busy}
-          onChange={(e) => {
-            setCategory(e.target.value);
-            setChoice(null);
-            setRevealed(null);
-          }}
-        >
-          <option value="">全部分类</option>
-          {categories.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <select
-          aria-label="题型"
-          value={kind}
-          disabled={busy}
-          onChange={(e) => {
-            setKind(e.target.value);
-            setChoice(null);
-            setRevealed(null);
-          }}
-        >
-          <option value="">全部题型</option>
-          {Object.entries(KIND_LABELS).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <input
-          aria-label="搜索卡片"
-          placeholder="搜索知识点或公司"
-          value={search}
-          disabled={busy}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setChoice(null);
-            setRevealed(null);
-          }}
-        />
+          知识库与统计
+        </button>
       </div>
-      {error && (
-        <p role="alert" className="study-error">
-          {error}
-        </p>
-      )}
-      {message && <p role="status">{message}</p>}
-      <section className="study-landscape" aria-label="学习卡片">
-        <div className="study-summary">
-          <span>
-            待复习 <strong>{due}</strong>
-          </span>
-          <span>
-            待学习 <strong>{fresh}</strong>
-          </span>
-          <span>
-            本次完成 <strong>{completed}</strong>
-          </span>
-        </div>
-        <article className="study-card" key={current?.id ?? 'empty'}>
-          {current ? (
-            <>
-              <div className="study-card-meta">
-                <span>
-                  {current.card.category} · {KIND_LABELS[current.card.kind as CardKind]}
-                </span>
-                <span>{progress ? `第 ${progress.reviews + 1} 次回想` : '初次见面'}</span>
-              </div>
-              {(current.card.company || current.card.role) && (
-                <p>{[current.card.company, current.card.role].filter(Boolean).join(' · ')}</p>
-              )}
-              <h2>{current.card.question}</h2>
-              {!!current.card.choices?.length && (
-                <div className="study-choices">
-                  {current.card.choices.map((c, i) => (
-                    <button
-                      key={i}
-                      disabled={busy || showAnswer}
-                      aria-pressed={choice === i}
-                      className={showAnswer && i === current.card.correct ? 'correct' : ''}
-                      onClick={() => {
-                        setChoice(i);
-                        setRevealed(current.id);
-                      }}
-                    >
-                      {String.fromCharCode(65 + i)}. {c}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {showAnswer ? (
-                <div className="study-answer">
-                  {choice !== null && (
-                    <p role="status">
-                      {choice === current.card.correct
-                        ? '回答正确，试着再用自己的话讲一遍。'
-                        : '再想一想：'}{' '}
-                      正确选项 {String.fromCharCode(65 + (current.card.correct ?? 0))}
-                    </p>
-                  )}
-                  <Markdown source={current.card.answer} />
-                  {current.card.sources.length > 0 && (
-                    <details>
-                      <summary>参考与延伸阅读</summary>
-                      <Markdown
-                        source={current.card.sources
-                          .map((url, i) => `- [参考 ${i + 1}](${url})`)
-                          .join('\n')}
-                      />
-                    </details>
-                  )}
-                </div>
-              ) : (
-                <button className="study-reveal" onClick={() => setRevealed(current.id)}>
-                  先回想一下，再查看答案 <span>↓</span>
-                </button>
-              )}
-            </>
-          ) : (
-            <div className="study-finished">
-              <span>✦</span>
-              <h2>{filtered.length ? '这一轮，先到这里' : '没有符合条件的卡片'}</h2>
-              <p>
-                {nextDue
-                  ? `下次复习：${new Date(nextDue.dueAt).toLocaleString('zh-CN')}`
-                  : '可以换个分类，或导入自己的知识包。'}
-              </p>
-            </div>
+      {view === 'library' ? (
+        <>
+          {error && (
+            <p role="alert" className="study-error">
+              {error}
+            </p>
           )}
-        </article>
-        {current && (
-          <div className="study-ratings">
-            {ratings.map(([rating, label]) => {
-              const p = nextProgress(current.id, progress, rating, now);
-              return (
-                <button
-                  key={rating}
-                  disabled={!showAnswer || busy}
-                  onClick={() => void grade(rating)}
-                >
-                  <strong>{label}</strong>
-                  <small>
-                    {p.intervalDays
-                      ? `${p.intervalDays} 天后`
-                      : rating === 'again'
-                        ? '1 分钟后'
-                        : '10 分钟后'}
-                  </small>
-                </button>
-              );
-            })}
+          {message && <p role="status">{message}</p>}
+          <StudyLibrary
+            snapshot={state}
+            now={now}
+            onImport={() => file.current?.click()}
+            onStudy={(id, cat) => {
+              setPackId(id);
+              setCategory(cat);
+              setKind('');
+              setSearch('');
+              setRevealed(null);
+              setChoice(null);
+              setView('study');
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <div className="study-session-overview">
+            <span>
+              已加载 {state.packs.length} 个知识包 · 当前范围 {cards.length} 张卡片 /{' '}
+              {categories.length} 个分类
+            </span>
+            <button className="btn" onClick={() => setView('library')}>
+              查看分类与学习进度 →
+            </button>
           </div>
-        )}
-        <p className="study-hint">先回忆，再看答案。按真实熟悉度安排下一次复习。</p>
-      </section>
-      <p className="study-footnote">
-        {inTauri
-          ? '学习进度自动保存到本地；开启设置中的同步后，会加密同步知识包和进度。完整备份请使用设置中的数据导出。'
-          : '浏览器预览：卡片进度保存在此浏览器，与桌面数据独立。'}{' '}
-        参考资料不代表真实公司面试记录。
-      </p>
+          <div className="study-filters">
+            <select
+              aria-label="知识包"
+              value={packId}
+              disabled={busy}
+              onChange={(e) => {
+                setPackId(e.target.value);
+                setCategory('');
+                setRevealed(null);
+                setChoice(null);
+              }}
+            >
+              <option value="">全部知识包</option>
+              {state.packs.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="分类"
+              value={category}
+              disabled={busy}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setChoice(null);
+                setRevealed(null);
+              }}
+            >
+              <option value="">全部分类</option>
+              {categories.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              aria-label="题型"
+              value={kind}
+              disabled={busy}
+              onChange={(e) => {
+                setKind(e.target.value);
+                setChoice(null);
+                setRevealed(null);
+              }}
+            >
+              <option value="">全部题型</option>
+              {Object.entries(KIND_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="搜索卡片"
+              placeholder="搜索知识点或公司"
+              value={search}
+              disabled={busy}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setChoice(null);
+                setRevealed(null);
+              }}
+            />
+          </div>
+          {error && (
+            <p role="alert" className="study-error">
+              {error}
+            </p>
+          )}
+          {message && <p role="status">{message}</p>}
+          <section className="study-landscape" aria-label="学习卡片">
+            <div className="study-summary">
+              <span>
+                待复习 <strong>{due}</strong>
+              </span>
+              <span>
+                待学习 <strong>{fresh}</strong>
+              </span>
+              <span>
+                本次完成 <strong>{completed}</strong>
+              </span>
+            </div>
+            <article className="study-card" key={current?.id ?? 'empty'}>
+              {current ? (
+                <>
+                  <div className="study-card-meta">
+                    <span>
+                      {current.card.category} · {KIND_LABELS[current.card.kind as CardKind]}
+                    </span>
+                    <span>{progress ? `第 ${progress.reviews + 1} 次回想` : '初次见面'}</span>
+                  </div>
+                  {(current.card.company || current.card.role) && (
+                    <p>{[current.card.company, current.card.role].filter(Boolean).join(' · ')}</p>
+                  )}
+                  <h2>{current.card.question}</h2>
+                  {!!current.card.choices?.length && (
+                    <div className="study-choices">
+                      {current.card.choices.map((c, i) => (
+                        <button
+                          key={i}
+                          disabled={busy || showAnswer}
+                          aria-pressed={choice === i}
+                          className={showAnswer && i === current.card.correct ? 'correct' : ''}
+                          onClick={() => {
+                            setChoice(i);
+                            setRevealed(current.id);
+                          }}
+                        >
+                          {String.fromCharCode(65 + i)}. {c}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {showAnswer ? (
+                    <div className="study-answer">
+                      {choice !== null && (
+                        <p role="status">
+                          {choice === current.card.correct
+                            ? '回答正确，试着再用自己的话讲一遍。'
+                            : '再想一想：'}{' '}
+                          正确选项 {String.fromCharCode(65 + (current.card.correct ?? 0))}
+                        </p>
+                      )}
+                      <Markdown source={current.card.answer} />
+                      {!!current.card.explanation?.length && (
+                        <details className="study-explanation" key={`explanation:${current.id}`}>
+                          <summary>展开详细讲解 · 原理、例子与追问</summary>
+                          {current.card.explanation.map((section) => (
+                            <section className="study-explanation-section" key={section.title}>
+                              <h3>{section.title}</h3>
+                              <Markdown source={section.content} />
+                            </section>
+                          ))}
+                        </details>
+                      )}
+                      {current.card.sources.length > 0 && (
+                        <details key={`sources:${current.id}`}>
+                          <summary>核对原文 · 具体章节</summary>
+                          <Markdown
+                            source={current.card.sources
+                              .map(
+                                (url, i) =>
+                                  `- [${(current.card.sourceNames?.[i] ?? `参考原文 ${i + 1}`).replace(/[[\]<>\\]/g, '')}](${url})`,
+                              )
+                              .join('\n')}
+                          />
+                        </details>
+                      )}
+                    </div>
+                  ) : (
+                    <button className="study-reveal" onClick={() => setRevealed(current.id)}>
+                      先回想一下，再查看答案 <span>↓</span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <div className="study-finished">
+                  <span>✦</span>
+                  <h2>{filtered.length ? '这一轮，先到这里' : '没有符合条件的卡片'}</h2>
+                  <p>
+                    {nextDue
+                      ? `下次复习：${new Date(nextDue.dueAt).toLocaleString('zh-CN')}`
+                      : '可以换个分类，或导入自己的知识包。'}
+                  </p>
+                </div>
+              )}
+            </article>
+            {current && (
+              <div className="study-ratings">
+                {ratings.map(([rating, label]) => {
+                  const p = nextProgress(current.id, progress, rating, now);
+                  return (
+                    <button
+                      key={rating}
+                      disabled={!showAnswer || busy}
+                      onClick={() => void grade(rating)}
+                    >
+                      <strong>{label}</strong>
+                      <small>
+                        {p.intervalDays
+                          ? `${p.intervalDays} 天后`
+                          : rating === 'again'
+                            ? '1 分钟后'
+                            : '10 分钟后'}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <p className="study-hint">先回忆，再看答案。按真实熟悉度安排下一次复习。</p>
+          </section>
+          <p className="study-footnote">
+            {inTauri
+              ? '学习进度自动保存到本地；开启设置中的同步后，会加密同步知识包和进度。完整备份请使用设置中的数据导出。'
+              : '浏览器预览：卡片进度保存在此浏览器，与桌面数据独立。'}{' '}
+            参考资料不代表真实公司面试记录。
+          </p>
+        </>
+      )}
     </div>
   );
 }

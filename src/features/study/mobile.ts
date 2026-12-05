@@ -8,6 +8,7 @@ import {
   type StudySnapshot,
 } from './model';
 import { recoveryKey, rowCrypto, type RowBody } from './crypto';
+import { upgradeBuiltin } from './builtin';
 
 export interface MobileSync {
   url: string;
@@ -52,6 +53,16 @@ export class MobileStudy {
     this.state = storage.load() ?? { packs: [builtin], progress: [] };
     this.state.packs.forEach((p) => parsePack(JSON.stringify(p)));
     this.state.progress.forEach(validateProgress);
+    const upgraded = this.state.packs.map(upgradeBuiltin);
+    if (JSON.stringify(upgraded) !== JSON.stringify(this.state.packs)) {
+      const next = clone(this.state);
+      next.packs = upgraded;
+      for (let i = 0; i < upgraded.length; i++) {
+        if (JSON.stringify(upgraded[i]) !== JSON.stringify(this.state.packs[i]))
+          this.queue(next, 'study_pack', upgraded[i].id, upgraded[i], Date.now());
+      }
+      this.commit(next);
+    }
   }
   snapshot() {
     return clone({ packs: this.state.packs, progress: this.state.progress });

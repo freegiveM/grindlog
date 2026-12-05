@@ -410,3 +410,33 @@
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
+.explanation-toggle {
+  min-height: 88rpx;
+  width: 100%;
+  margin: 24rpx 0 0;
+  padding: 18rpx 0;
+  border-top: 1px solid #365a5520;
+  border-radius: 0;
+  background: transparent;
+  color: #365e4e;
+  text-align: left;
+  font-size: 25rpx;
+  line-height: 1.8;
+}
+.explanation-section {
+  margin-top: 24rpx;
+}
+.explanation-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+.explanation-content {
+  display: block;
+  white-space: pre-wrap;
+  font-size: 28rpx;
+  line-height: 1.95;
+}
+.explanation-sections {
+  padding-bottom: 20rpx;
+}

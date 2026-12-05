@@ -1,6 +1,8 @@
 import fixture from '../../../resources/study/protocol-v1.fixture.json';
 import { describe, it, expect } from 'vitest';
 import builtin from '../../../resources/study/core-v1.json';
+import previous from '../../../resources/study/core-v1.previous.json';
+import { upgradeBuiltin } from './builtin';
 import { MobileStudy, type MobileState, type Request } from './mobile';
 import { b64, recoveryKey, rowCrypto, unb64, type RowBody } from './crypto';
 import { nextProgress, parsePack, studyQueue, type Pack } from './model';
@@ -9,6 +11,65 @@ const pack = builtin as Pack;
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 describe('card learning and encrypted mobile sync', () => {
+  it('enriches existing builtin cards without losing custom edits or review progress', () => {
+    const legacy = copy(previous) as Pack;
+    legacy.cards[0].answer = '我的自定义回答';
+    legacy.cards[1].sources = ['https://example.com/my-reference'];
+    const before = copy(legacy);
+    const upgraded = upgradeBuiltin(legacy);
+    expect(legacy).toEqual(before);
+    expect(upgraded.cards[0].answer).toBe('我的自定义回答');
+    expect(upgraded.cards[0].explanation).toBeUndefined();
+    expect(upgraded.cards[1].sources).toEqual(['https://example.com/my-reference']);
+    const generic = upgraded.cards.find((c) => c.id === 'java-generics')!;
+    expect(generic.answer).toContain('`instanceof List<String>`');
+    expect(generic.explanation).toHaveLength(4);
+    expect(generic.sources[0]).toContain('/generics/erasure.html');
+    expect(upgradeBuiltin(upgraded)).toBe(upgraded);
+
+    const progress = nextProgress(`${legacy.id}/java-equals`, undefined, 'good', 1700000000000);
+    let saved: MobileState | null = null;
+    const mobile = new MobileStudy(
+      {
+        load: () => ({ packs: [legacy], progress: [progress] }),
+        save: (s) => {
+          saved = copy(s);
+        },
+      },
+      async () => {
+        throw new Error('network must not be called');
+      },
+      async (n) => new Uint8Array(n),
+      pack,
+    );
+    expect(mobile.snapshot().progress).toEqual([progress]);
+    expect(mobile.snapshot().packs[0].contentRevision).toBe(2);
+    expect(saved).not.toBeNull();
+  });
+
+  it('round-trips explanation sections and rejects malformed content', () => {
+    const parsed = parsePack(JSON.stringify(pack));
+    expect(parsed.cards.every((c) => c.explanation?.length === 4)).toBe(true);
+    expect(parsed.cards.every((c) => c.sourceNames?.length === c.sources.length)).toBe(true);
+    const broken = copy(pack);
+    broken.cards[0].explanation![0].content = '';
+    expect(() => parsePack(JSON.stringify(broken))).toThrow();
+    broken.cards[0] = copy(pack.cards[0]);
+    broken.cards[0].sourceNames = [];
+    expect(() => parsePack(JSON.stringify(broken))).toThrow();
+    const generic = parsed.cards.find((c) => c.id === 'java-generics')!;
+    const crypto = rowCrypto(recoveryKey(fixture.recovery), fixture.vault);
+    const row = {
+      entity: 'study_pack',
+      key: pack.id,
+      version: '1700000000000.0000.00000007',
+      data: parsed,
+    };
+    const sealed = crypto.seal(row, new Uint8Array(24).fill(8));
+    expect(crypto.open(sealed.rid, sealed.ct).data).toEqual(parsed);
+    expect(generic.explanation![1].content).toContain('javap');
+  });
+
   it('validates packs, prioritises due cards, and resets a failed review', () => {
     expect(parsePack(JSON.stringify(pack)).cards).toHaveLength(47);
     const duplicate = copy(pack);

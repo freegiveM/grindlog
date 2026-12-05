@@ -2,6 +2,10 @@ import { strToU8 } from 'fflate';
 
 export type Rating = 'again' | 'hard' | 'good' | 'easy';
 export type CardKind = 'knowledge' | 'scenario' | 'project' | 'interview';
+export interface ExplanationSection {
+  title: string;
+  content: string;
+}
 export interface Card {
   id: string;
   category: string;
@@ -9,6 +13,8 @@ export interface Card {
   question: string;
   answer: string;
   sources: string[];
+  sourceNames?: string[];
+  explanation?: ExplanationSection[];
   company?: string | null;
   role?: string | null;
   choices?: string[];
@@ -17,6 +23,7 @@ export interface Card {
 export interface Pack {
   format: 'grindlog-knowledge-pack';
   version: 1;
+  contentRevision?: number;
   id: string;
   title: string;
   description: string;
@@ -59,6 +66,10 @@ export function parsePack(text: string): Pack {
     !p ||
     p.format !== 'grindlog-knowledge-pack' ||
     p.version !== 1 ||
+    (p.contentRevision != null &&
+      (!Number.isSafeInteger(p.contentRevision) ||
+        p.contentRevision < 1 ||
+        p.contentRevision > 1000000)) ||
     !validId(p.id) ||
     typeof p.title !== 'string' ||
     !p.title.trim() ||
@@ -89,6 +100,23 @@ export function parsePack(text: string): Pack {
       !Array.isArray(c.sources) ||
       c.sources.length > 10 ||
       c.sources.some((s) => typeof s !== 'string' || !/^https:\/\//.test(s) || s.length > 1000) ||
+      (c.sourceNames != null &&
+        (!Array.isArray(c.sourceNames) ||
+          c.sourceNames.length !== c.sources.length ||
+          c.sourceNames.some((s) => typeof s !== 'string' || !s.trim() || s.length > 200))) ||
+      (c.explanation != null &&
+        (!Array.isArray(c.explanation) ||
+          c.explanation.length > 8 ||
+          c.explanation.some(
+            (s) =>
+              !s ||
+              typeof s.title !== 'string' ||
+              !s.title.trim() ||
+              s.title.length > 100 ||
+              typeof s.content !== 'string' ||
+              !s.content.trim() ||
+              strToU8(s.content).length > 12000,
+          ))) ||
       (c.company != null && (typeof c.company !== 'string' || c.company.length > 200)) ||
       (c.role != null && (typeof c.role !== 'string' || c.role.length > 200))
     )

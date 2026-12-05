@@ -23,7 +23,11 @@
         <view wx:if="{{revealed}}" class="answer">
           <view wx:if="{{choice !== null}}" class="result">{{choice === current.correct ? '回答正确，试着用自己的话讲一遍。' : '再想一想，绿色选项是正确答案。'}}</view>
           <view class="answer-label">参考思路</view><text wx:for="{{current.answerParagraphs}}" wx:key="index" class="answer-paragraph" selectable>{{item}}</text>
-          <view class="sources"><text wx:for="{{current.sources}}" wx:key="*this" data-url="{{item}}" bindtap="copySource">参考 {{index + 1}} · 复制链接 ↗</text></view>
+          <view wx:if="{{current.explanation.length}}" class="explanation">
+            <button class="explanation-toggle" bindtap="toggleExplanation" aria-expanded="{{explanationOpen}}">{{explanationOpen ? '收起详细讲解 −' : '展开详细讲解 · 原理、例子与追问 +'}}</button>
+            <view wx:if="{{explanationOpen}}" class="explanation-sections"><view wx:for="{{current.explanation}}" wx:key="title" class="explanation-section"><view class="explanation-title">{{item.title}}</view><text class="explanation-content" selectable>{{item.content}}</text></view></view>
+          </view>
+          <view class="sources"><text wx:for="{{current.sourceLinks}}" wx:key="url" data-url="{{item.url}}" bindtap="copySource">{{item.label}} · 复制原文链接 ↗</text></view>
         </view>
         <view wx:else class="recall-hint">不用急着翻面，先在心里讲一遍。</view>
       </view>

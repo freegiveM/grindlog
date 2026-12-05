@@ -256,3 +256,31 @@
     padding: 12px 4px;
   }
 }
+.study-answer .study-explanation {
+  margin-top: 24px;
+  border-top: 1px solid #365a5520;
+  padding-top: 8px;
+  color: #243d40;
+  font-size: 14px;
+}
+.study-explanation > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+  color: #365e4e;
+  font-size: 13px;
+}
+.study-explanation-section {
+  margin-top: 22px;
+}
+.study-explanation-section h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.study-explanation-section .md {
+  line-height: 1.95;
+}
+.study-explanation-section code {
+  overflow-wrap: anywhere;
+}

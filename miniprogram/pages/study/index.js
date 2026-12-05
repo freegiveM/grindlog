@@ -18,6 +18,7 @@ Page({
     categoryIndex: 0,
     kindIndex: 0,
     search: '',
+    explanationOpen: false,
     revealed: false,
     current: null,
     choice: null,
@@ -94,6 +95,14 @@ Page({
           ...item.card,
           choices: item.card.choices || [],
           answerParagraphs: this.paragraphs(item.card.answer),
+          explanation: (item.card.explanation || []).map((section) => ({
+            ...section,
+            content: section.content.replace(/`([^`]+)`/g, '$1'),
+          })),
+          sourceLinks: item.card.sources.map((url, i) => ({
+            url,
+            label: item.card.sourceNames?.[i] || `参考原文 ${i + 1}`,
+          })),
           key: item.id,
           kindLabel: KIND_LABELS[item.card.kind],
         }
@@ -108,7 +117,7 @@ Page({
       categories,
       packs: ['全部知识包', ...snapshot.packs.map((p) => p.title)],
       status: this.store.status(),
-      ...(changed ? { revealed: false, choice: null } : {}),
+      ...(changed ? { revealed: false, choice: null, explanationOpen: false } : {}),
       due: cards.filter((c) => snapshot.progress.some((p) => p.id === c.id && p.dueAt <= now))
         .length,
       fresh: cards.filter((c) => !snapshot.progress.some((p) => p.id === c.id)).length,
@@ -138,7 +147,7 @@ Page({
     if (Object.keys(changed).length) this.setData(changed);
   },
   paragraphs(answer) {
-    const sentences = answer.match(/[^。]+(?:。|$)/g) || [answer];
+    const sentences = answer.replace(/`([^`]+)`/g, '$1').match(/[^。]+(?:。|$)/g) || [answer];
     const blocks = [];
     for (let i = 0; i < sentences.length; i += 2)
       blocks.push(
@@ -184,6 +193,9 @@ Page({
     } catch (err) {
       this.setData({ error: err.message });
     }
+  },
+  toggleExplanation() {
+    this.setData({ explanationOpen: !this.data.explanationOpen });
   },
   copySource(e) {
     wx.setClipboardData({ data: e.currentTarget.dataset.url });

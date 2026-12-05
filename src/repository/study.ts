@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import builtin from '../../resources/study/core-v1.json';
+import { upgradeBuiltin } from '../features/study/builtin';
 import {
   nextProgress,
   parsePack,
@@ -25,6 +26,11 @@ export function createStudyRepository(desktop: boolean): StudyRepository {
       throw new Error('学习数据损坏，请先导出浏览器存储并恢复备份');
     state.packs.forEach((p) => parsePack(JSON.stringify(p)));
     state.progress.forEach(validateProgress);
+    const upgraded = state.packs.map(upgradeBuiltin);
+    if (JSON.stringify(upgraded) !== JSON.stringify(state.packs)) {
+      state.packs = upgraded;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
     return state;
   };
   const save = (state: StudySnapshot) => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
