@@ -1,0 +1,8 @@
+{
+  "appid": "touristappid",
+  "projectname": "grindlog-study",
+  "miniprogramRoot": "./",
+  "compileType": "miniprogram",
+  "setting": { "es6": true, "minified": true, "urlCheck": true },
+  "libVersion": "3.7.0"
+}

@@ -41,6 +41,7 @@ pub fn run() {
                 }
             };
             services::lists::ensure_builtin(&mut conn)?;
+            services::study::ensure_builtin(&conn)?;
             if let Err(e) = services::backup::daily(&conn, &backup_dir) {
                 eprintln!("grindlog: daily backup failed: {e}");
             }
@@ -76,6 +77,10 @@ pub fn run() {
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::today,
+            commands::study_snapshot,
+            commands::study_import,
+            commands::study_grade,
+            commands::study_export_pack,
             commands::llm_status,
             commands::list_tasks,
             commands::add_task,

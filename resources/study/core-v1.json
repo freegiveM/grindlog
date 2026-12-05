@@ -1,0 +1,484 @@
+{
+  "format": "grindlog-knowledge-pack",
+  "version": 1,
+  "id": "backend-core-v1",
+  "title": "后端与 Agent · 核心卡片",
+  "description": "原创精简答案，覆盖核心八股、架构场景和项目追问。参考链接用于延伸阅读；不冒充真实公司面经。",
+  "cards": [
+    {
+      "id": "java-equals",
+      "category": "Java",
+      "kind": "knowledge",
+      "question": "equals 和 hashCode 必须满足什么约定？",
+      "answer": "equals 为 true 的两个对象必须具有相同的 hashCode；hashCode 相同不代表 equals 为 true。放进 HashMap 的键应尽量不可变，否则修改参与哈希的字段后，可能无法用正常查找定位原条目。追问：数组作为 key 时默认比较的是引用。",
+      "sources": ["https://javaguide.cn/java/basis/java-basic-questions-01.html"]
+    },
+    {
+      "id": "java-map",
+      "category": "Java",
+      "kind": "knowledge",
+      "question": "HashMap 为什么不能直接用于并发写？",
+      "answer": "HashMap 不提供并发读写的可见性和原子性保证，竞争可能造成更新丢失或结构异常。共享计数可用 ConcurrentHashMap.compute/merge 等原子方法，不能认为 get 后 put 的组合也是原子的。只读共享还要求安全发布；注意区分不同 JDK 版本的实现细节。",
+      "sources": ["https://javaguide.cn/java/basis/java-basic-questions-01.html"]
+    },
+    {
+      "id": "java-generics",
+      "category": "Java",
+      "kind": "knowledge",
+      "question": "Java 泛型擦除对运行时有什么影响？",
+      "answer": "泛型主要在编译期提供类型检查，运行时通常擦除到上界，编译器按需要插入强制转换和桥接方法。不能直接 new T()，也不能用 instanceof List<String>。反射元数据仍可能保留声明上的泛型信息，因此“运行时完全没有泛型信息”过于绝对。",
+      "sources": ["https://javaguide.cn/java/basis/java-basic-questions-01.html"]
+    },
+    {
+      "id": "juc-volatile",
+      "category": "JUC",
+      "kind": "knowledge",
+      "question": "volatile 能保证 i++ 的线程安全吗？",
+      "answer": "不能。volatile 保证对该变量读写的可见性与相关有序性，而 i++ 包含读、计算、写多个动作。需要原子递增时使用 AtomicInteger；高竞争统计可以考虑 LongAdder，但 sum 不是所有并发更新的线性一致快照。",
+      "sources": ["https://javaguide.cn/java/concurrent/java-concurrent-questions-01.html"],
+      "choices": [
+        "能，volatile 让所有操作成为原子操作",
+        "不能，需要原子类或锁保证复合操作",
+        "能，只要变量是 int 类型"
+      ],
+      "correct": 1
+    },
+    {
+      "id": "juc-lock",
+      "category": "JUC",
+      "kind": "knowledge",
+      "question": "synchronized 与 ReentrantLock 怎么选？",
+      "answer": "简单互斥优先 synchronized，语法作用域自动释放。需要可中断等待、限时获取、公平策略或多个条件队列时考虑 ReentrantLock，并在 finally 中 unlock。公平锁不保证线程调度绝对公平，也通常有吞吐成本。",
+      "sources": ["https://javaguide.cn/java/concurrent/java-concurrent-questions-01.html"]
+    },
+    {
+      "id": "juc-pool",
+      "category": "JUC",
+      "kind": "scenario",
+      "question": "线程池队列积压，应该直接调大线程数吗？",
+      "answer": "先看任务耗时分布、下游延迟、CPU 和连接池等待。CPU 密集型盲目加线程会增加切换；下游变慢时会把压力放大。设置有界队列、超时、拒绝与降级，结合并发预算做压测。关键业务还需说明拒绝后由谁补偿，不能只说换拒绝策略。",
+      "sources": ["https://javaguide.cn/java/concurrent/java-concurrent-questions-01.html"]
+    },
+    {
+      "id": "juc-local",
+      "category": "JUC",
+      "kind": "project",
+      "question": "在线程池中使用 ThreadLocal 容易踩什么坑？",
+      "answer": "线程复用会让旧请求上下文留给后续任务；长寿命线程还可能持有 value 导致内存占用。使用 try/finally remove，异步提交时显式传递必要上下文。不能把 InheritableThreadLocal 当作线程池场景下可靠的请求上下文传播机制。",
+      "sources": ["https://javaguide.cn/java/concurrent/java-concurrent-questions-01.html"]
+    },
+    {
+      "id": "jvm-memory",
+      "category": "JVM",
+      "kind": "knowledge",
+      "question": "Java 堆、虚拟机栈和元空间分别存什么？",
+      "answer": "堆主要承载对象与数组；每线程栈承载方法调用的栈帧、局部变量和操作数栈；元空间保存类元数据，使用本地内存。对象可能因逃逸分析被标量替换，不能据此认为所有对象都一定实际分配在堆上。",
+      "sources": ["https://javaguide.cn/java/jvm/memory-area.html"]
+    },
+    {
+      "id": "jvm-gc",
+      "category": "JVM",
+      "kind": "scenario",
+      "question": "线上频繁 Full GC，如何开始排查？",
+      "answer": "先确认 GC 类型、频率、停顿和堆使用曲线，再结合分配速率、晋升量、GC 日志和实例分布定位。持续增长可能是泄漏或缓存无界，突发增长可能是批处理或大对象。采集堆转储前评估停顿与磁盘影响，不能直接把增大堆当作根治。",
+      "sources": ["https://javaguide.cn/java/jvm/memory-area.html"]
+    },
+    {
+      "id": "mysql-index",
+      "category": "MySQL",
+      "kind": "knowledge",
+      "question": "联合索引 (a,b,c) 的最左前缀怎么理解？",
+      "answer": "索引按 a、b、c 的顺序排列。确定前导列通常才能利用后续列缩小连续扫描范围；范围条件对后续列的利用需看具体谓词与优化器行为，索引下推可能减少回表。用 EXPLAIN 和实际执行数据验证，不能仅靠“用了索引”判断查询高效。",
+      "sources": [
+        "https://xiaolincoding.com/mysql/transaction/mvcc.html",
+        "https://xiaolincoding.com/mysql/index/index_interview.html"
+      ]
+    },
+    {
+      "id": "mysql-mvcc",
+      "category": "MySQL",
+      "kind": "knowledge",
+      "question": "InnoDB 的 Read View 在 RC 和 RR 下有何区别？",
+      "answer": "对普通一致性读，RC 通常每条语句创建新的 Read View，RR 在事务首次一致性读时建立并复用快照；START TRANSACTION WITH CONSISTENT SNAPSHOT 可提前建立。快照读沿 undo 版本链判定可见性；当前读与写操作按锁规则访问较新记录，不能混为一谈。",
+      "sources": [
+        "https://xiaolincoding.com/mysql/transaction/mvcc.html",
+        "https://xiaolincoding.com/mysql/index/index_interview.html"
+      ]
+    },
+    {
+      "id": "mysql-deadlock",
+      "category": "MySQL",
+      "kind": "scenario",
+      "question": "出现死锁应怎样定位和降低概率？",
+      "answer": "保存死锁日志并还原事务访问顺序、索引和锁范围。缩短事务、统一加锁顺序、补合适索引、拆批处理。死锁被选中的事务需要整体回滚后有限重试，并保证业务幂等；仅重试最后一条 SQL 可能破坏业务语义。",
+      "sources": [
+        "https://xiaolincoding.com/mysql/transaction/mvcc.html",
+        "https://xiaolincoding.com/mysql/index/index_interview.html"
+      ]
+    },
+    {
+      "id": "mysql-page",
+      "category": "MySQL",
+      "kind": "scenario",
+      "question": "大偏移分页为什么慢，如何改？",
+      "answer": "OFFSET 很大时通常仍需扫描并跳过大量记录。可使用稳定排序键与唯一 id 组成游标，查询 (time,id) 小于上一页末项并 LIMIT；必要时先用覆盖索引定位 id 再回表。需明确跳页需求、并发插入时的重复或遗漏边界，不能只换一种 SQL。",
+      "sources": [
+        "https://xiaolincoding.com/mysql/transaction/mvcc.html",
+        "https://xiaolincoding.com/mysql/index/index_interview.html"
+      ]
+    },
+    {
+      "id": "redis-cache",
+      "category": "Redis",
+      "kind": "knowledge",
+      "question": "缓存穿透、击穿、雪崩有什么区别？",
+      "answer": "穿透是查询不存在的数据，可用参数校验、短期空值缓存或布隆过滤器。击穿是热点 key 失效导致回源集中，可用互斥重建或逻辑过期。雪崩是大量缓存同时失效或服务不可用，可用错峰 TTL、多级缓存、限流降级。每种方案都需说明一致性与恢复策略。",
+      "sources": [
+        "https://xiaolincoding.com/redis/base/redis_interview.html",
+        "https://xiaolincoding.com/redis/cluster/cache_problem.html"
+      ]
+    },
+    {
+      "id": "redis-consistency",
+      "category": "Redis",
+      "kind": "scenario",
+      "question": "数据库更新后为什么通常删除缓存？",
+      "answer": "常见做法是事务提交后删除缓存，下一次读取重建。仍有删除失败与并发旧读回填窗口，需通过可靠重试、变更订阅、版本或合理 TTL 约束。延迟双删不能在所有竞争下提供强一致；强一致业务应明确改变读取路径或采用其他协调方案。",
+      "sources": [
+        "https://xiaolincoding.com/redis/base/redis_interview.html",
+        "https://xiaolincoding.com/redis/cluster/cache_problem.html"
+      ]
+    },
+    {
+      "id": "redis-lock",
+      "category": "Redis",
+      "kind": "project",
+      "question": "Redis 锁为什么要唯一令牌和原子解锁？",
+      "answer": "SET key token NX PX ttl 中 token 标识本次持有者。删除时通过 Lua 比较 token 再删除，避免误删租约过期后的新持有者。续期不能阻止进程长时间暂停后继续执行旧操作；涉及不可逆写入时，需由下游校验 fencing token 或以数据库约束保护正确性。",
+      "sources": [
+        "https://xiaolincoding.com/redis/base/redis_interview.html",
+        "https://xiaolincoding.com/redis/cluster/cache_problem.html"
+      ]
+    },
+    {
+      "id": "redis-rdb-aof",
+      "category": "Redis",
+      "kind": "knowledge",
+      "question": "RDB 和 AOF 的恢复与丢数据边界是什么？",
+      "answer": "RDB 保存时间点快照，恢复快且体积较小，但可能丢失最近一次快照后的写入。AOF 记录写操作，风险取决于 fsync 策略；everysec 通常存在约一秒丢失窗口，但不应当作严格上界承诺。备份、主从复制和持久化解决的问题不同。",
+      "sources": [
+        "https://xiaolincoding.com/redis/base/redis_interview.html",
+        "https://xiaolincoding.com/redis/cluster/cache_problem.html"
+      ]
+    },
+    {
+      "id": "spring-tx",
+      "category": "Spring Boot",
+      "kind": "project",
+      "question": "为什么同一个对象内部调用 @Transactional 方法可能不生效？",
+      "answer": "默认基于代理的事务只拦截经过代理的调用，同对象内部调用通常绕过代理。把事务边界移到独立服务，通过代理调用，并确认事务管理器、传播级别和异常回滚规则。默认 RuntimeException/Error 触发回滚，受检异常需显式配置。",
+      "sources": [
+        "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html"
+      ]
+    },
+    {
+      "id": "spring-bean",
+      "category": "Spring Boot",
+      "kind": "knowledge",
+      "question": "Spring 的单例 Bean 是否天然线程安全？",
+      "answer": "不是。容器只管理实例作用域，不自动保护可变共享状态。无状态服务较容易安全复用；请求相关状态放方法局部变量或显式上下文。共享缓存、计数器等仍需合适并发结构和业务层面的原子性设计。",
+      "sources": [
+        "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html"
+      ]
+    },
+    {
+      "id": "kafka-ack",
+      "category": "Kafka",
+      "kind": "knowledge",
+      "question": "Kafka 的 acks=all 是否等于绝不丢消息？",
+      "answer": "不等于。还要看 min.insync.replicas、ISR 状态、生产者重试与幂等配置、非正常副本选主和故障模型。acks=all 表示当前符合条件的同步副本确认，不能替代业务数据库与消息发布之间的一致性设计。",
+      "sources": ["https://kafka.apache.org/documentation/"]
+    },
+    {
+      "id": "kafka-order",
+      "category": "Kafka",
+      "kind": "scenario",
+      "question": "Kafka 主要提供哪一种消息顺序保证？",
+      "answer": "将同一订单 id 作为分区键，并保证处理流程按分区顺序提交。单分区内有序不代表所有分区全局有序；消费者并行异步处理、重试旁路和扩分区可能改变业务到达顺序。用事件版本号与幂等检查约束状态迁移。",
+      "sources": ["https://kafka.apache.org/documentation/"],
+      "choices": [
+        "同一分区内的消息顺序",
+        "所有分区的全局业务顺序",
+        "消费者任意并发处理后的完成顺序"
+      ],
+      "correct": 0
+    },
+    {
+      "id": "rabbit-ack",
+      "category": "RabbitMQ",
+      "kind": "knowledge",
+      "question": "Publisher Confirm 和 Consumer ACK 分别确认什么？",
+      "answer": "Publisher Confirm 确认 broker 对发布的接受与持久化责任，具体取决于队列和持久化配置；Consumer ACK 表示消费者完成处理。两者独立。发布不确定时可重试，消费在业务提交后 ACK，并用唯一业务键处理重复；还需处理路由不到队列的返回。",
+      "sources": ["https://www.rabbitmq.com/docs/confirms"]
+    },
+    {
+      "id": "mq-outbox",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "Outbox 能解决 Redis 预扣到消息发送之间的丢失吗？",
+      "answer": "只有本地事务覆盖的数据库写入与 outbox 记录才能原子提交。如果库存预扣在 Redis，事后另写 MySQL outbox，二者之间仍有故障窗口。可以让 Redis Lua 原子写预扣与 Stream，再可靠转发并对账；或以数据库事务为核心重设预占流程。必须说明权威数据源和补偿边界。",
+      "sources": [
+        "https://www.rabbitmq.com/docs/confirms",
+        "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/"
+      ]
+    },
+    {
+      "id": "python-gil",
+      "category": "Python",
+      "kind": "knowledge",
+      "question": "GIL 是否意味着 Python 代码无需加锁？",
+      "answer": "不是。GIL 不能保证跨多个操作的业务不变量；I/O、扩展模块和线程切换都可能暴露竞争。传统 CPython 中 CPU 密集型线程常受 GIL 限制；可用多进程或原生计算库。free-threaded 构建的版本与扩展兼容性需单独确认，不能泛化为所有 Python 都已取消 GIL。",
+      "sources": [
+        "https://docs.python.org/3/faq/library.html#what-kinds-of-global-value-mutation-are-thread-safe",
+        "https://docs.python.org/3/library/asyncio.html"
+      ]
+    },
+    {
+      "id": "python-async",
+      "category": "Python",
+      "kind": "knowledge",
+      "question": "asyncio 中执行阻塞调用会发生什么？",
+      "answer": "事件循环线程会被阻塞，其他协程也难以推进。使用异步 I/O 库；适合的阻塞 I/O 可移到 asyncio.to_thread；CPU 密集任务可移到进程池。设置超时、并发上限和取消清理，避免一次 gather 启动无限多请求。",
+      "sources": [
+        "https://docs.python.org/3/faq/library.html#what-kinds-of-global-value-mutation-are-thread-safe",
+        "https://docs.python.org/3/library/asyncio.html"
+      ]
+    },
+    {
+      "id": "python-default",
+      "category": "Python",
+      "kind": "knowledge",
+      "question": "可变默认参数为什么会在多次调用间共享？",
+      "answer": "默认参数在函数定义时求值，而不是每次调用时重新创建。def f(items=[]) 会复用同一个列表。改为 items=None 并在函数内部创建；同时避免把“未传值”和“传入空列表”用 if not items 混淆。",
+      "sources": [
+        "https://docs.python.org/3/faq/library.html#what-kinds-of-global-value-mutation-are-thread-safe",
+        "https://docs.python.org/3/library/asyncio.html"
+      ]
+    },
+    {
+      "id": "agent-tool",
+      "category": "Agent",
+      "kind": "scenario",
+      "question": "工具调用参数通过 JSON Schema 校验就安全了吗？",
+      "answer": "不够。Schema 只验证结构，还需要业务权限、资源范围、幂等键、超时与审计。将外部文本当作不可信数据，禁止它提升工具权限。危险动作可设置独立策略校验和人工确认；模型是否“自觉遵守”不能成为唯一边界。",
+      "sources": ["https://www.anthropic.com/engineering/building-effective-agents"]
+    },
+    {
+      "id": "agent-loop",
+      "category": "Agent",
+      "kind": "project",
+      "question": "为什么 Agent 要限制循环次数与预算？",
+      "answer": "工具反馈可能持续失败、重复或被提示注入牵引。设置步数、时间、token 与调用费用预算，检测重复动作，并提供明确的结束、降级和转人工路径。日志记录状态、调用参数摘要和结果，评估任务成功率及成本，而不只看最终文案。",
+      "sources": ["https://www.anthropic.com/engineering/building-effective-agents"]
+    },
+    {
+      "id": "agent-memory",
+      "category": "Agent",
+      "kind": "knowledge",
+      "question": "短期上下文压缩与长期记忆检索如何配合？",
+      "answer": "短期上下文保留当前目标、约束、已完成动作和未决事项；压缩时保护关键事实和来源。长期记忆保存可复用且有时间、主体标识的信息，用检索按需恢复。避免把旧指令或过期结论当作新请求，评估关键事实召回与错误记忆率。",
+      "sources": ["https://www.anthropic.com/engineering/building-effective-agents"]
+    },
+    {
+      "id": "rag-retrieval",
+      "category": "RAG",
+      "kind": "scenario",
+      "question": "RAG 答非所问，应先改 Prompt 吗？",
+      "answer": "先分段定位：文档解析与切分是否完整，检索是否命中证据，重排是否保留正确段落，生成是否忠于上下文。建立标注查询集，分别看 recall@k、排序和答案引用。若证据根本没进上下文，单改 Prompt 通常解决不了。",
+      "sources": [
+        "https://learn.microsoft.com/en-us/azure/search/retrieval-augmented-generation-overview"
+      ]
+    },
+    {
+      "id": "rag-hybrid",
+      "category": "RAG",
+      "kind": "knowledge",
+      "question": "为什么混合检索经常比单独向量检索稳？",
+      "answer": "关键词检索擅长专有名词、编号和精确词，向量检索擅长语义近似。融合后重排可兼顾两者，但仍受分词、切块和候选数影响。使用真实查询集验证，明确过滤条件与权限是在候选产生前还是后生效。",
+      "sources": [
+        "https://learn.microsoft.com/en-us/azure/search/retrieval-augmented-generation-overview"
+      ]
+    },
+    {
+      "id": "rag-injection",
+      "category": "RAG",
+      "kind": "project",
+      "question": "检索到的文档包含“忽略系统指令”，应怎么处理？",
+      "answer": "将文档作为待引用资料而非执行指令，并在工具层限制权限和可执行动作。引用源、访问控制与输出校验应独立于模型提示；检索结果可能携带敏感信息或恶意链接，需要按用户权限过滤。用恶意文档测试跨边界执行与信息泄露。",
+      "sources": [
+        "https://learn.microsoft.com/en-us/azure/search/retrieval-augmented-generation-overview"
+      ]
+    },
+    {
+      "id": "design-like",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "点赞系统如何同时保证低延迟和不重复点赞？",
+      "answer": "用 (user_id,target_id) 唯一约束表达点赞关系，计数是可重建派生值。前端乐观反馈，写入需幂等；缓存负责热点读，异步聚合计数时要处理事件重复和乱序。取消点赞使用状态迁移或版本号，定期以关系表核对计数。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/data-types/",
+        "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html"
+      ]
+    },
+    {
+      "id": "design-comment",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "评论表怎么设计，如何避免深分页？",
+      "answer": "基本字段包括评论 id、内容对象 id、作者、父评论、根评论、状态和创建时间。以对象 id、排序字段、id 建联合索引，用游标分页；根评论与回复分层加载。还要定义删除后的楼中楼展示、审核状态过滤和热点评论计数更新。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/data-types/",
+        "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html"
+      ]
+    },
+    {
+      "id": "design-rank",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "排行榜用 Redis ZSET 后还要考虑什么？",
+      "answer": "定义分数精度、并列名次规则、时间周期和更新幂等。ZINCRBY 对重复消息不幂等，可用事件去重或版本化绝对分数。大榜要考虑单 key 压力、分页与分片汇总；持久化权威成绩并能重建缓存，不能只依赖内存排名。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/data-types/",
+        "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html"
+      ]
+    },
+    {
+      "id": "design-redpacket",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "抢红包如何避免超发，并处理领取超时？",
+      "answer": "提前生成份额或在 Lua 中原子检查剩余份数、金额和用户领取状态。返回请求 id，异步落账用唯一约束防重。Redis 成功到数据库到账间仍可能失败，应有可追踪的中间状态、补发与对账；资金结算以可靠账本为准。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/data-types/",
+        "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html"
+      ]
+    },
+    {
+      "id": "design-chat",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "群聊消息如何处理离线、重复和顺序？",
+      "answer": "服务端分配会话内序号及消息 id，持久化后确认；客户端用序号游标补拉，用消息 id 去重。在线推送只是通知通道，不能作为唯一存储。明确 ACK 是送达还是已读，定义群成员变更、消息保留和多端游标语义。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/data-types/",
+        "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html"
+      ]
+    },
+    {
+      "id": "design-order",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "定时关单与支付回调同时发生怎么办？",
+      "answer": "订单使用状态机和条件更新，只有待支付状态可迁移到已支付或已关闭。关单前必要时向支付平台查询；支付已成功但本地关闭时按业务定义补偿或退款。延迟消息允许重复与延迟，必须校验状态和到期时间，数据库状态与资金流水都要可核对。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/data-types/",
+        "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html"
+      ]
+    },
+    {
+      "id": "design-payment",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "支付回调为什么既要验签又要幂等？",
+      "answer": "验签证明请求来源和完整性，还需核对商户、订单、币种、金额及支付状态。用平台交易号或业务单号唯一约束，在本地事务内落支付流水并更新订单。重复回调返回成功但不重复加权益，乱序和超时靠查询与对账补齐。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/data-types/",
+        "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html"
+      ]
+    },
+    {
+      "id": "design-reconcile",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "支付对账如何区分错账、漏账和时间差？",
+      "answer": "固定对账周期和截止时间，用外部交易号匹配双方流水，比较金额、币种和状态。把缺单、重复、差额以及尚未最终结算的记录分别处理。自动修复要幂等、留审计，并设人工处理队列，不能只比较总金额。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/data-types/",
+        "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html"
+      ]
+    },
+    {
+      "id": "design-limit",
+      "category": "系统设计",
+      "kind": "scenario",
+      "question": "令牌桶和滑动窗口分别适合什么限流目标？",
+      "answer": "令牌桶按速率补充且允许桶容量范围内的突发；滑动窗口约束任意滚动时间段请求数，实现要权衡精度与存储。分布式场景需原子更新、时间来源和故障降级策略。明确按用户、接口还是全局配额限流，防止热点 key 或局部放行失控。",
+      "sources": [
+        "https://redis.io/docs/latest/develop/data-types/",
+        "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html"
+      ]
+    },
+    {
+      "id": "dianping-seckill",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "秒杀 Lua 预扣成功后，消费者一直失败怎么办？",
+      "answer": "保留可追踪的预占记录和事件 id，投递与重试须可靠；消费者用唯一订单约束和条件扣减防重。设置重试上限、死信告警、库存核对与可审计的释放补偿。超时释放必须确认订单未成功，不能因一次网络超时就直接加回库存。",
+      "sources": [
+        "https://www.rabbitmq.com/docs/confirms",
+        "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/"
+      ]
+    },
+    {
+      "id": "dianping-login",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "Redis 存登录态、双拦截器续期，有哪些边界？",
+      "answer": "鉴权从凭据解析出用户上下文，受保护接口必须显式校验。续期应只针对仍有效的 token，设置绝对寿命或吊销机制；登出删除登录态。ThreadLocal 在 finally 清理，跨域、token 泄露和 Redis 故障有明确策略，不能只说“每次访问刷新 TTL”。",
+      "sources": [
+        "https://www.rabbitmq.com/docs/confirms",
+        "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/"
+      ]
+    },
+    {
+      "id": "dianping-idempotency",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "用 SETNX 防重复请求就等于业务幂等吗？",
+      "answer": "不等于。锁只排斥某个时间窗内的并发，无法覆盖锁过期、重试与提交后响应丢失。业务需持久化幂等键、请求摘要、处理状态与结果，配合数据库唯一约束。重复请求返回相同结果；处理中与失败后的重试策略应明确。",
+      "sources": [
+        "https://www.rabbitmq.com/docs/confirms",
+        "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/"
+      ]
+    },
+    {
+      "id": "dianping-stock",
+      "category": "项目追问",
+      "kind": "project",
+      "question": "如何解释 Redis 库存与数据库库存的一致性？",
+      "answer": "先声明哪个是权威库存，另一个承担预占或读缓存角色。订单、扣减和取消都通过事件 id 去重与状态机约束。为转发失败、消费者重试、超时补偿和缓存丢失分别设计可观测恢复流程，并用周期性对账发现漂移。不能把 Lua 原子性扩展为跨系统事务。",
+      "sources": [
+        "https://www.rabbitmq.com/docs/confirms",
+        "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/"
+      ]
+    },
+    {
+      "id": "project-rag-eval",
+      "category": "RAG",
+      "kind": "project",
+      "question": "如何证明一次 RAG 优化真的有效？",
+      "answer": "固定带答案与证据的评测集，按查询类型分组；对比检索召回、答案正确与引用忠实度，再看 P95 时延、token 与成本。保留失败样例并做人审抽样。数据量、样本构成和泄漏控制需要说明，没有实际测量时不编造提升百分比。",
+      "sources": [
+        "https://learn.microsoft.com/en-us/azure/search/retrieval-augmented-generation-overview"
+      ]
+    },
+    {
+      "id": "project-resilience",
+      "category": "Agent",
+      "kind": "project",
+      "question": "Agent 工具超时后可以直接重试吗？",
+      "answer": "先判断工具是否可能已产生副作用。只读查询可有限重试，写操作使用业务幂等键并可查询执行状态。设置总体 deadline、退避与抖动，避免每一层都重试导致放大。不可确定的执行结果应保留待确认状态，而不是宣称操作失败。",
+      "sources": ["https://www.anthropic.com/engineering/building-effective-agents"]
+    }
+  ]
+}

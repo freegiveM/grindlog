@@ -1,0 +1,53 @@
+<view class="page">
+  <view class="topbar"><text class="brand">GRINDLOG</text><text class="connection" bindtap="toggleSync">{{status.connected ? '已连接桌面' : '连接桌面'}} · {{status.unlocked ? '已解锁' : '同步设置'}} ↗</text></view>
+  <block wx:if="{{!syncOpen}}">
+    <view class="intro"><view class="title">{{mode === 'learn' ? '学一点，慢慢积累。' : '再见一次，记得更牢。'}}</view><view class="subtitle">{{mode === 'learn' ? '先回想，再看答案。给知识一点停留的时间。' : '从到期的卡片开始，按真实熟悉度安排下次复习。'}}</view></view>
+    <view class="session"><text>{{mode === 'learn' ? '待学习 ' + fresh : '待复习 ' + due}} 张</text><text>本次已完成 {{completed}}</text><button class="filter-toggle" size="mini" bindtap="toggleLibrary">筛选 {{libraryOpen ? '−' : '+'}}</button></view>
+    <view class="library" wx:if="{{libraryOpen}}">
+      <view class="filters">
+        <picker range="{{packs}}" value="{{packIndex}}" data-field="packIndex" bindchange="filter"><view>{{packs[packIndex]}} ▾</view></picker>
+        <picker range="{{categories}}" value="{{categoryIndex}}" data-field="categoryIndex" bindchange="filter"><view>{{categories[categoryIndex]}} ▾</view></picker>
+        <picker range="{{kinds}}" value="{{kindIndex}}" data-field="kindIndex" bindchange="filter"><view>{{kinds[kindIndex]}} ▾</view></picker>
+      </view>
+      <input class="search" placeholder="搜索知识点或公司" value="{{search}}" bindinput="search" />
+    </view>
+    <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
+    <view wx:if="{{message}}" class="notice">{{message}}</view>
+    <view class="landscape">
+      <view class="mountain mountain-back"></view><view class="mountain mountain-front"></view>
+      <view class="card" wx:if="{{current}}">
+        <view class="meta"><text>{{current.category}}</text><text>{{current.kindLabel}}</text></view>
+        <view wx:if="{{current.company}}" class="provenance">{{current.company}} {{current.role}}</view>
+        <view class="question">{{current.question}}</view>
+        <view class="choices" wx:if="{{current.choices.length}}"><button wx:for="{{current.choices}}" wx:key="index" data-index="{{index}}" bindtap="choose" disabled="{{revealed || busy}}" class="{{revealed && index === current.correct ? 'correct' : ''}}">{{item}}</button></view>
+        <view wx:if="{{revealed}}" class="answer">
+          <view wx:if="{{choice !== null}}" class="result">{{choice === current.correct ? '回答正确，试着用自己的话讲一遍。' : '再想一想，绿色选项是正确答案。'}}</view>
+          <text selectable>{{current.answer}}</text>
+          <view class="sources"><text wx:for="{{current.sources}}" wx:key="*this" data-url="{{item}}" bindtap="copySource">参考 {{index + 1}} · 复制链接 ↗</text></view>
+        </view>
+        <view wx:else class="recall-hint">不用急着翻面，先在心里讲一遍。</view>
+      </view>
+      <view class="card finished" wx:else><text class="star">✦</text><view class="question">{{mode === 'review' ? '暂时没有到期卡片' : '这部分，已经见过了'}}</view><text class="empty-copy">{{nextDue ? '下次复习：' + nextDue : '换一个分类，或同步桌面的知识包。'}}</text><button class="empty-action" bindtap="otherMode">{{mode === 'review' ? '去学一点新内容' : '看看待复习的卡片'}} →</button></view>
+    </view>
+    <view class="footnote">知识包在桌面端管理，连接后同步到这里。</view>
+  </block>
+  <view wx:else class="sync-screen">
+    <view class="title">把积累，带在身边。</view><view class="subtitle">{{status.connected ? '本地学习不中断，联网后同步进度。' : '连接已有的桌面同步库，获取知识包与学习进度。'}}</view>
+    <view class="sync-status"><view class="status-title">{{status.connected ? '已连接' : '还未连接桌面'}}</view><view>{{status.connected ? status.serverUrl : '需要桌面端已完成同步设置'}}</view><view wx:if="{{status.connected}}">待上传 {{status.pending}} 条 · {{status.unlocked ? '当前会话已解锁' : '需要恢复码解锁'}}</view></view>
+    <view wx:if="{{error}}" class="error">{{error}}</view><view wx:if="{{message}}" class="notice">{{message}}</view>
+    <view class="sync-form">
+      <block wx:if="{{!status.connected}}"><view class="field-label">同步服务器</view><input placeholder="https://sync.example.com" value="{{server}}" data-field="server" bindinput="input" disabled="{{busy}}" /><view class="field-label">一次性配对码</view><input placeholder="桌面端 → 设置 → 同步 → 添加设备" value="{{code}}" data-field="code" bindinput="input" disabled="{{busy}}" /></block>
+      <block wx:if="{{!status.unlocked}}"><view class="field-label">同步恢复码</view><input password placeholder="首次设置同步时保存的恢复码" value="{{recovery}}" data-field="recovery" bindinput="input" disabled="{{busy}}" maxlength="128" /><view class="privacy-note">恢复码只在内存中使用，不保存到本地。切到后台后自动锁定。</view></block>
+      <button class="sync-primary" disabled="{{busy}}" bindtap="sync">{{busy ? '正在同步…' : status.connected ? '立即同步' : '连接并同步'}}</button>
+      <button wx:if="{{status.connected}}" class="disconnect" disabled="{{busy}}" bindtap="disconnect">关闭同步，保留本地学习记录</button>
+    </view>
+    <view class="sync-help"><view>第一次连接</view><text>1. 在桌面端开启同步，并点击一次「立即同步」。\n2. 点击「添加设备」获得配对码。\n3. 填入同一同步库的恢复码，完成连接。</text></view>
+  </view>
+  <view class="bottom-dock">
+    <view wx:if="{{!syncOpen && current}}" class="actions">
+      <button wx:if="{{!revealed}}" class="reveal" disabled="{{busy}}" bindtap="reveal">查看答案 <text>↓</text></button>
+      <view wx:else class="ratings"><button wx:for="{{ratings}}" wx:key="id" data-rating="{{item.id}}" disabled="{{busy}}" bindtap="grade"><view>{{item.label}}</view><text>{{item.interval}}</text></button></view>
+    </view>
+    <view class="tabbar"><button class="{{!syncOpen && mode === 'learn' ? 'active' : ''}}" data-mode="learn" bindtap="tab"><text>学习</text><text class="tab-count">{{fresh}}</text></button><button class="{{!syncOpen && mode === 'review' ? 'active' : ''}}" data-mode="review" bindtap="tab"><text>复习</text><text class="tab-count">{{due}}</text></button><button class="{{syncOpen ? 'active' : ''}}" bindtap="toggleSync">同步</button></view>
+  </view>
+</view>

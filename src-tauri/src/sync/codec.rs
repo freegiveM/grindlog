@@ -29,11 +29,13 @@ pub enum Entity {
     List,
     ListItem,
     Setting,
+    StudyPack,
+    StudyProgress,
 }
 
 impl Entity {
     /// Parent tables first.
-    pub const ALL: [Entity; 10] = [
+    pub const ALL: [Entity; 12] = [
         Self::Problem,
         Self::Topic,
         Self::Alias,
@@ -44,6 +46,8 @@ impl Entity {
         Self::List,
         Self::ListItem,
         Self::Setting,
+        Self::StudyPack,
+        Self::StudyProgress,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -58,6 +62,8 @@ impl Entity {
             Self::List => "list",
             Self::ListItem => "list_item",
             Self::Setting => "setting",
+            Self::StudyPack => "study_pack",
+            Self::StudyProgress => "study_progress",
         }
     }
 
@@ -151,7 +157,7 @@ pub fn mark(c: &Connection, entity: Entity, key: &str, op: Op) -> AppResult<()> 
 
 /// Queue every existing synced row for upload (first time sync is enabled).
 pub fn seed_outbox(c: &Connection) -> AppResult<usize> {
-    let sources: [(&str, String, &str); 10] = [
+    let sources: [(&str, String, &str); 12] = [
         ("problem", "frontend_id".into(), "problems"),
         ("topic", TOPIC_KEY.into(), "topics"),
         (
@@ -179,6 +185,8 @@ pub fn seed_outbox(c: &Connection) -> AppResult<usize> {
             "key".into(),
             "meta WHERE key IN ('day_cutoff', 'checkin_rule', 'half_life_days')",
         ),
+        ("study_pack", "id".into(), "study_packs"),
+        ("study_progress", "id".into(), "study_progress"),
     ];
     for (entity, expr, from) in sources {
         c.execute(
@@ -358,6 +366,7 @@ pub fn read(c: &Connection, entity: Entity, key: &str) -> AppResult<Option<Value
             )
             .optional()?
         }
+        Entity::StudyPack | Entity::StudyProgress => crate::services::study::read_sync(c, entity == Entity::StudyPack, key)?,
         Entity::Setting => {
             setting_key(key)?;
             db::get_meta(c, key)?.map(|v| json!({ "value": v }))
@@ -651,6 +660,9 @@ fn upsert(c: &Connection, entity: Entity, key: &str, d: &D) -> AppResult<Applied
                 params![lid, pid, d.i64("position")?],
             )?;
         }
+        Entity::StudyPack | Entity::StudyProgress => {
+            crate::services::study::apply_sync(c, entity == Entity::StudyPack, key, d.0)?;
+        }
         Entity::Setting => {
             setting_key(key)?;
             db::set_meta(c, key, &d.str("value")?)?;
@@ -725,6 +737,14 @@ fn delete(c: &Connection, entity: Entity, key: &str) -> AppResult<()> {
                 [list, fid],
             )?;
         }
+        Entity::StudyPack | Entity::StudyProgress => {
+            let table = if entity == Entity::StudyPack {
+                "study_packs"
+            } else {
+                "study_progress"
+            };
+            c.execute(&format!("DELETE FROM {table} WHERE id = ?1"), [key])?;
+        }
         Entity::Setting => {
             setting_key(key)?;
             c.execute("DELETE FROM meta WHERE key = ?1", [key])?;
@@ -794,6 +814,14 @@ mod tests {
         ))
         .unwrap();
         db::set_meta(&a, "day_cutoff", "05:00").unwrap();
+        crate::services::study::ensure_builtin(&a).unwrap();
+        crate::services::study::grade(
+            &mut a,
+            "backend-core-v1/java-equals",
+            crate::services::study::Rating::Good,
+            None,
+        )
+        .unwrap();
         a
     }
 

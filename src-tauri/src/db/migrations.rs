@@ -18,6 +18,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
         include_str!("../../migrations/0003_normalize_log_undo.sql"),
     ),
     (4, include_str!("../../migrations/0004_sync.sql")),
+    (5, include_str!("../../migrations/0005_study.sql")),
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

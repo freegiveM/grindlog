@@ -822,6 +822,16 @@ mod tests {
             a.c.query_row("SELECT uid FROM tasks WHERE id = ?1", [t.id], |r| r.get(0))
                 .unwrap();
 
+        crate::services::study::ensure_builtin(&a.c).unwrap();
+        let card_id = "backend-core-v1/java-equals";
+        crate::services::study::grade(
+            &mut a.c,
+            card_id,
+            crate::services::study::Rating::Good,
+            None,
+        )
+        .unwrap();
+
         // first device
         let stage = connect(&mut a.c, &net, &a.s, URL, &code, "desk").unwrap();
         assert_eq!(stage, STAGE_CREATE);
@@ -850,6 +860,24 @@ mod tests {
             list_names(&a.c).len(),
             2,
             "both builtin lists kept, one renamed"
+        );
+
+        let progress_a = crate::services::study::snapshot(&a.c).unwrap().progress;
+        let progress_b = crate::services::study::snapshot(&b.c).unwrap().progress;
+        assert_eq!(progress_a, progress_b);
+        let expected = progress_b[0].reviewed_at;
+        crate::services::study::grade(
+            &mut b.c,
+            card_id,
+            crate::services::study::Rating::Again,
+            Some(expected),
+        )
+        .unwrap();
+        sync_once(&mut b.c, &net, &b.s).unwrap();
+        sync_once(&mut a.c, &net, &a.s).unwrap();
+        assert_eq!(
+            crate::services::study::snapshot(&a.c).unwrap().progress[0].lapses,
+            1
         );
 
         // an edit on B reaches A and is not echoed back
