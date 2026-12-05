@@ -13,7 +13,7 @@ test -f "$SOURCE/Cargo.toml"
 cd "$SOURCE"
 cargo build --locked --release -p grindlog-sync-server
 test -x target/release/grindlog-sync
-runuser -u grindlog-sync -- "$BIN" backup
+runuser -u grindlog-sync -- sh -c 'umask 077; exec "$1" backup' sh "$BIN"
 cp -p "$BIN" "$BIN.previous-$STAMP"
 install -m 755 target/release/grindlog-sync "$BIN.next"
 mv -f "$BIN.next" "$BIN"
