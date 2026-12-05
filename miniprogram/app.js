@@ -1,5 +1,6 @@
 const { MobileStudy } = require('./lib/sdk');
 const builtin = require('./lib/builtin');
+const BACKGROUND_LOCK_MS = 5 * 60 * 1000;
 
 App({
   onLaunch() {
@@ -53,7 +54,27 @@ App({
       this.startError = e.message;
     }
   },
-  onHide() {
+  clearLockTimer() {
+    if (this.lockTimer != null) clearTimeout(this.lockTimer);
+    this.lockTimer = null;
+  },
+  lockSync() {
+    this.clearLockTimer();
     this.study?.lock();
+  },
+  onShow() {
+    this.clearLockTimer();
+    // Background timers may be suspended by WeChat. Check the deadline before
+    // the page is shown, including keys created by an in-flight connection.
+    if (this.lockAt && Date.now() >= this.lockAt) this.study?.lock();
+    this.lockAt = 0;
+  },
+  onHide() {
+    this.clearLockTimer();
+    this.lockAt = Date.now() + BACKGROUND_LOCK_MS;
+    this.lockTimer = setTimeout(() => {
+      this.lockTimer = null;
+      this.study?.lock();
+    }, BACKGROUND_LOCK_MS);
   },
 });

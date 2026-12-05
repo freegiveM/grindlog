@@ -14,7 +14,7 @@
     "test": "vitest run",
     "build:mini": "node scripts/build-mini.mjs",
     "check:protocol": "node scripts/check-study-protocol.mjs",
-    "check:mini": "pnpm build:mini && node scripts/check-mini.mjs && node scripts/check-mini-library.mjs"
+    "check:mini": "pnpm build:mini && node scripts/check-mini.mjs && node scripts/check-mini-library.mjs && node scripts/check-mini-session.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^1.3.0",

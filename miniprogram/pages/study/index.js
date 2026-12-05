@@ -1,4 +1,5 @@
 const { studyQueue, KIND_LABELS, nextProgress } = require('../../lib/sdk');
+const buildInfo = require('../../lib/build-info');
 const ratings = [
   ['again', '不熟悉'],
   ['hard', '有点难'],
@@ -27,12 +28,15 @@ Page({
     completed: 0,
     busy: false,
     error: '',
+    syncError: '',
     syncOpen: false,
     server: '',
     code: '',
     recovery: '',
     status: {},
-    message: '',
+    syncMessage: '',
+    version: buildInfo.version,
+    build: buildInfo.build,
     nextDue: '',
     ratings: [],
   },
@@ -51,11 +55,12 @@ Page({
       this.started = true;
     }
     this.refresh();
+    clearInterval(this.timer);
     this.timer = setInterval(() => this.refresh(), 30000);
   },
   onHide() {
     clearInterval(this.timer);
-    this.setData({ recovery: '', code: '' });
+    this.setData({ recovery: '', code: '', syncError: '', syncMessage: '' });
   },
   onUnload() {
     clearInterval(this.timer);
@@ -205,7 +210,11 @@ Page({
     this.setData({
       mode: e.currentTarget.dataset.mode,
       syncOpen: false,
-      message: '',
+      error: '',
+      syncError: '',
+      syncMessage: '',
+      recovery: '',
+      code: '',
       revealed: false,
       choice: null,
     });
@@ -226,6 +235,7 @@ Page({
     try {
       if (this.data.current) {
         this.store.favorite(this.data.current.key, !this.data.current.favorited);
+        this.setData({ error: '' });
         this.refresh();
       }
     } catch (e) {
@@ -236,34 +246,68 @@ Page({
     this.setData({ libraryOpen: !this.data.libraryOpen });
   },
   toggleSync() {
-    this.setData({ syncOpen: !this.data.syncOpen });
+    this.setData({
+      syncOpen: !this.data.syncOpen,
+      syncError: '',
+      syncMessage: '',
+      recovery: '',
+      code: '',
+    });
+    this.refresh();
   },
   input(e) {
-    this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
+    this.setData({
+      [e.currentTarget.dataset.field]: e.detail.value,
+      syncError: '',
+      syncMessage: '',
+    });
   },
   async sync() {
     if (this.data.busy) return;
-    this.setData({ busy: true, error: '', message: '' });
+    this.setData({ busy: true, syncError: '', syncMessage: '' });
     try {
+      if (!this.store.status().unlocked && !this.data.recovery.trim())
+        throw new Error('请粘贴首次设置同步时保存的完整恢复码；不是配对码或同步口令');
       if (!this.store.status().connected)
         await this.store.connect(this.data.server, this.data.code, this.data.recovery);
       else if (!this.store.status().unlocked) this.store.unlock(this.data.recovery);
       const report = await this.store.sync();
-      this.setData({ message: `同步完成：上传 ${report.pushed} 条，拉取 ${report.pulled} 条` });
+      this.setData({
+        syncMessage: `同步完成：上传 ${report.pushed} 条，拉取 ${report.pulled} 条`,
+        recovery: '',
+        code: '',
+      });
     } catch (err) {
-      this.setData({ error: err.message || '同步失败，本地数据已保留' });
+      this.setData({ syncError: err.message || '同步失败，本地数据已保留' });
     } finally {
-      this.setData({ busy: false, recovery: '', code: '' });
+      // Keep invalid input available for correction; leaving the page always clears it.
+      this.setData({ busy: false });
       this.refresh();
     }
+  },
+  lockSync() {
+    if (this.data.busy) return;
+    getApp().lockSync();
+    this.setData({
+      recovery: '',
+      code: '',
+      syncError: '',
+      syncMessage: '同步已锁定，本地学习不受影响',
+    });
+    this.refresh();
   },
   disconnect() {
     try {
       this.store.disconnect();
-      this.setData({ recovery: '', code: '', message: '已关闭同步，本地卡片与进度保留' });
+      this.setData({
+        recovery: '',
+        code: '',
+        syncError: '',
+        syncMessage: '已关闭同步，本地卡片与进度保留',
+      });
       this.refresh();
     } catch (err) {
-      this.setData({ error: err.message });
+      this.setData({ syncError: err.message });
     }
   },
 });

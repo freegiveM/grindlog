@@ -13,7 +13,6 @@
       <input class="search" placeholder="搜索知识点或公司" value="{{search}}" bindinput="search" />
     </view>
     <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
-    <view wx:if="{{message}}" class="notice">{{message}}</view>
     <view class="landscape">
       <view class="mountain mountain-back"></view><view class="mountain mountain-front"></view>
       <view class="card" wx:if="{{current}}">
@@ -40,14 +39,17 @@
   <view wx:else class="sync-screen">
     <view class="title">把积累，带在身边。</view><view class="subtitle">{{status.connected ? '本地学习不中断，联网后同步进度。' : '连接已有的桌面同步库，获取知识包与学习进度。'}}</view>
     <view class="sync-status"><view class="status-title">{{status.connected ? '已连接' : '还未连接桌面'}}</view><view>{{status.connected ? status.serverUrl : '需要桌面端已完成同步设置'}}</view><view wx:if="{{status.connected}}">待上传 {{status.pending}} 条 · {{status.unlocked ? '当前会话已解锁' : '需要恢复码解锁'}}</view></view>
-    <view wx:if="{{error}}" class="error">{{error}}</view><view wx:if="{{message}}" class="notice">{{message}}</view>
+    <view wx:if="{{syncError}}" class="error" role="alert">{{syncError}}</view><view wx:if="{{syncMessage}}" class="notice">{{syncMessage}}</view>
     <view class="sync-form">
       <block wx:if="{{!status.connected}}"><view class="field-label">同步服务器</view><input placeholder="https://sync.example.com" value="{{server}}" data-field="server" bindinput="input" disabled="{{busy}}" /><view class="field-label">一次性配对码</view><input placeholder="桌面端 → 设置 → 同步 → 添加设备" value="{{code}}" data-field="code" bindinput="input" disabled="{{busy}}" /></block>
-      <block wx:if="{{!status.unlocked}}"><view class="field-label">同步恢复码</view><input password placeholder="首次设置同步时保存的恢复码" value="{{recovery}}" data-field="recovery" bindinput="input" disabled="{{busy}}" maxlength="128" /><view class="privacy-note">恢复码只在内存中使用，不保存到本地。切到后台后自动锁定。</view></block>
+      <block wx:if="{{!status.unlocked}}"><view class="field-label">同步恢复码</view><input password placeholder="首次设置同步时保存的完整恢复码" value="{{recovery}}" data-field="recovery" bindinput="input" disabled="{{busy}}" maxlength="128" /></block>
+      <view class="privacy-note">恢复码不保存到本地。短暂切后台保留解锁，后台满 5 分钟或重启后需重新解锁。</view>
       <button class="sync-primary" disabled="{{busy}}" bindtap="sync">{{busy ? '正在同步…' : status.connected ? '立即同步' : '连接并同步'}}</button>
+      <button wx:if="{{status.unlocked}}" class="disconnect" disabled="{{busy}}" bindtap="lockSync">立即锁定同步</button>
       <button wx:if="{{status.connected}}" class="disconnect" disabled="{{busy}}" bindtap="disconnect">关闭同步，保留本地学习记录</button>
     </view>
     <view class="sync-help"><view>第一次连接</view><text>1. 在桌面端开启同步，并点击一次「立即同步」。\n2. 点击「添加设备」获得配对码。\n3. 填入同一同步库的恢复码，完成连接。</text></view>
+    <view class="build-info">小程序 {{version}} · {{build}}</view>
   </view>
   <view class="bottom-dock">
     <view wx:if="{{!syncOpen && current}}" class="actions">
