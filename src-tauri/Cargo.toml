@@ -1,6 +1,6 @@
 [package]
 name = "grindlog"
-version = "0.3.2"
+version = "0.3.3"
 description = "A lightweight offline desktop tracker for daily LeetCode and interview-prep study"
 authors = ["freegiveM"]
 license = "MIT"
