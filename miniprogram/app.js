@@ -3,6 +3,14 @@ const builtin = require('./lib/builtin');
 
 App({
   onLaunch() {
+    // Query once. Unknown or lower performance devices keep the inexpensive glass fill.
+    this.visual = { useBlur: false };
+    try {
+      const info = wx.getSystemInfoSync();
+      this.visual.useBlur = typeof info.benchmarkLevel === 'number' && info.benchmarkLevel >= 30;
+    } catch {
+      /* Semi-transparent surfaces work without backdrop filtering. */
+    }
     try {
       this.study = new MobileStudy(
         {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { save } from '@tauri-apps/plugin-dialog';
 import { Markdown } from '../components/Markdown';
 import {
   KIND_LABELS,
@@ -137,7 +138,6 @@ export function StudyPage() {
     if (!pack) return;
     try {
       if (inTauri) {
-        const { save } = await import('@tauri-apps/plugin-dialog');
         const path = await save({
           defaultPath: `${pack.id}.json`,
           filters: [{ name: '知识包', extensions: ['json'] }],

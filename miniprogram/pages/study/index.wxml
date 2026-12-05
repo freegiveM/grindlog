@@ -1,7 +1,7 @@
-<view class="page">
-  <view class="topbar"><text class="brand">GRINDLOG</text><text class="connection" bindtap="toggleSync">{{status.connected ? '已连接桌面' : '连接桌面'}} · {{status.unlocked ? '已解锁' : '同步设置'}} ↗</text></view>
+<view class="page {{useBlur ? 'glass-enhanced' : 'glass-lite'}}">
+  <view class="topbar"><text class="brand">GRINDLOG</text><text class="connection" bindtap="toggleSync"><text class="status-dot {{status.connected ? 'connected' : ''}}"></text>{{status.connected ? '已连接桌面' : '同步未连接'}}</text></view>
   <block wx:if="{{!syncOpen}}">
-    <view class="intro"><view class="title">{{mode === 'learn' ? '学一点，慢慢积累。' : '再见一次，记得更牢。'}}</view><view class="subtitle">{{mode === 'learn' ? '先回想，再看答案。给知识一点停留的时间。' : '从到期的卡片开始，按真实熟悉度安排下次复习。'}}</view></view>
+    <view class="intro"><view class="title">{{mode === 'learn' ? '每天一点，稳稳记住。' : '再见一次，记得更牢。'}}</view><view class="subtitle">{{mode === 'learn' ? '先回忆，再揭晓答案。' : '把到期的知识，再讲给自己听。'}}</view></view>
     <view class="session"><text>{{mode === 'learn' ? '待学习 ' + fresh : '待复习 ' + due}} 张</text><text>本次已完成 {{completed}}</text><button class="filter-toggle" size="mini" bindtap="toggleLibrary">筛选 {{libraryOpen ? '−' : '+'}}</button></view>
     <view class="library" wx:if="{{libraryOpen}}">
       <view class="filters">
@@ -22,14 +22,14 @@
         <view class="choices" wx:if="{{current.choices.length}}"><button wx:for="{{current.choices}}" wx:key="index" data-index="{{index}}" bindtap="choose" disabled="{{revealed || busy}}" class="{{revealed && index === current.correct ? 'correct' : ''}}">{{item}}</button></view>
         <view wx:if="{{revealed}}" class="answer">
           <view wx:if="{{choice !== null}}" class="result">{{choice === current.correct ? '回答正确，试着用自己的话讲一遍。' : '再想一想，绿色选项是正确答案。'}}</view>
-          <text selectable>{{current.answer}}</text>
+          <view class="answer-label">参考思路</view><text wx:for="{{current.answerParagraphs}}" wx:key="index" class="answer-paragraph" selectable>{{item}}</text>
           <view class="sources"><text wx:for="{{current.sources}}" wx:key="*this" data-url="{{item}}" bindtap="copySource">参考 {{index + 1}} · 复制链接 ↗</text></view>
         </view>
         <view wx:else class="recall-hint">不用急着翻面，先在心里讲一遍。</view>
       </view>
       <view class="card finished" wx:else><text class="star">✦</text><view class="question">{{mode === 'review' ? '暂时没有到期卡片' : '这部分，已经见过了'}}</view><text class="empty-copy">{{nextDue ? '下次复习：' + nextDue : '换一个分类，或同步桌面的知识包。'}}</text><button class="empty-action" bindtap="otherMode">{{mode === 'review' ? '去学一点新内容' : '看看待复习的卡片'}} →</button></view>
     </view>
-    <view class="footnote">知识包在桌面端管理，连接后同步到这里。</view>
+    <view class="footnote">{{revealed ? '按真实熟悉度，选择下次见面的时间。' : '不求一次记住，让每次回想都有收获。'}}</view>
   </block>
   <view wx:else class="sync-screen">
     <view class="title">把积累，带在身边。</view><view class="subtitle">{{status.connected ? '本地学习不中断，联网后同步进度。' : '连接已有的桌面同步库，获取知识包与学习进度。'}}</view>

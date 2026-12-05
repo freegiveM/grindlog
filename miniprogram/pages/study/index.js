@@ -12,6 +12,7 @@ Page({
     categories: ['全部分类'],
     kinds: ['全部题型', ...Object.values(KIND_LABELS)],
     mode: 'learn',
+    useBlur: false,
     libraryOpen: false,
     packIndex: 0,
     categoryIndex: 0,
@@ -36,6 +37,7 @@ Page({
   },
   onShow() {
     this.store = getApp().study;
+    this.setData({ useBlur: !!getApp().visual?.useBlur });
     if (!this.store) {
       this.setData({ error: getApp().startError || '学习数据无法打开' });
       return;
@@ -48,7 +50,7 @@ Page({
       this.started = true;
     }
     this.refresh();
-    this.timer = setInterval(() => this.refresh(), 15000);
+    this.timer = setInterval(() => this.refresh(), 30000);
   },
   onHide() {
     clearInterval(this.timer);
@@ -91,6 +93,7 @@ Page({
       ? {
           ...item.card,
           choices: item.card.choices || [],
+          answerParagraphs: this.paragraphs(item.card.answer),
           key: item.id,
           kindLabel: KIND_LABELS[item.card.kind],
         }
@@ -100,7 +103,7 @@ Page({
       .filter((p) => cards.some((c) => c.id === p.id) && p.dueAt > now)
       .sort((a, b) => a.dueAt - b.dueAt)[0];
     const changed = current?.key !== this.data.current?.key;
-    this.setData({
+    this.patch({
       current,
       categories,
       packs: ['全部知识包', ...snapshot.packs.map((p) => p.title)],
@@ -125,6 +128,26 @@ Page({
           })
         : [],
     });
+  },
+  patch(values) {
+    const changed = {};
+    for (const key of Object.keys(values)) {
+      if (JSON.stringify(values[key]) !== JSON.stringify(this.data[key]))
+        changed[key] = values[key];
+    }
+    if (Object.keys(changed).length) this.setData(changed);
+  },
+  paragraphs(answer) {
+    const sentences = answer.match(/[^。]+(?:。|$)/g) || [answer];
+    const blocks = [];
+    for (let i = 0; i < sentences.length; i += 2)
+      blocks.push(
+        sentences
+          .slice(i, i + 2)
+          .join('')
+          .trim(),
+      );
+    return blocks;
   },
   filter(e) {
     this.setData({
@@ -157,6 +180,7 @@ Page({
         error: '',
       });
       this.refresh();
+      wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
     } catch (err) {
       this.setData({ error: err.message });
     }
@@ -168,6 +192,7 @@ Page({
     this.setData({
       mode: e.currentTarget.dataset.mode,
       syncOpen: false,
+      message: '',
       revealed: false,
       choice: null,
     });
